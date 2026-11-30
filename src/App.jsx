@@ -2040,13 +2040,14 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] font-sans text-slate-800 selection:bg-amber-200/70 selection:text-indigo-950 flex flex-col">
+    <div className="min-h-screen bg-[#f8f7f4] font-sans text-slate-800 selection:bg-amber-200/70 selection:text-indigo-950 flex flex-col overflow-x-clip">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
         .font-serif-display { font-family: 'Fraunces', Georgia, serif; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
         @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .animate-fade-in { animation: fade-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         @keyframes slow-zoom { from { transform: scale(1.02); } to { transform: scale(1.1); } }
@@ -2401,7 +2402,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => goToBookingWithGrade()}
-                  className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-indigo-950 px-4 py-2.5 rounded-full transition-all shadow-md"
+                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-indigo-950 px-4 py-2.5 rounded-full transition-all shadow-md whitespace-nowrap"
                 >
                   {displaySlots.length > 0 ? 'Ven a conocernos' : 'Quiero conoceros'} <ArrowUpRight size={14} />
                 </button>
@@ -2445,12 +2446,12 @@ export default function App() {
             <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-indigo-950/75" />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/40" />
 
-            <div className="max-w-7xl mx-auto px-5 sm:px-6 py-14 sm:py-20 lg:py-24 relative z-10">
-              <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                <div className="lg:col-span-7 space-y-6">
-                  <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-amber-300">
-                    <Sparkles size={13} />
-                    <span>{siteSettings.bannerText}</span>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-9 sm:py-20 lg:py-24 relative z-10">
+              <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+                <div className="lg:col-span-7 space-y-5 sm:space-y-6 min-w-0">
+                  <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[11px] sm:text-xs font-semibold text-amber-300 max-w-full">
+                    <Sparkles size={13} className="shrink-0" />
+                    <span className="truncate">{siteSettings.bannerText}</span>
                     {siteSettings.bannerHighlight && (
                       <span className="bg-amber-400 text-indigo-950 px-2.5 py-0.5 rounded-full font-extrabold text-[10px]">
                         {siteSettings.bannerHighlight}
@@ -2458,14 +2459,14 @@ export default function App() {
                     )}
                   </div>
 
-                  <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.06]">
+                  <h2 className="text-[2rem] sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] break-words">
                     El colegio donde{' '}
                     <span className="font-serif-display italic font-semibold text-amber-300">
                       descubren quiénes quieren ser
                     </span>
                   </h2>
 
-                  <p className="text-slate-300 text-base sm:text-lg max-w-xl leading-relaxed">
+                  <p className="text-slate-300 text-sm sm:text-lg max-w-xl leading-relaxed">
                     Desde los 3 años hasta la Universidad. Un colegio cercano en Latina donde{' '}
                     <strong className="text-white">aprenden creando, nadan en nuestra piscina cubierta, crecen en inglés</strong> y cada alumno es conocido por su nombre.
                   </p>
@@ -2475,11 +2476,11 @@ export default function App() {
                     title={siteSettings.countdownTitle}
                   />
 
-                  <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
+                  <div className="flex flex-col sm:flex-row gap-3 pt-1">
                     <button
                       type="button"
                       onClick={() => goToBookingWithGrade()}
-                      className="bg-amber-400 hover:bg-amber-300 text-indigo-950 px-7 py-4 rounded-2xl font-extrabold text-base shadow-2xl shadow-amber-400/20 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                      className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-indigo-950 px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-2xl shadow-amber-400/20 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
                     >
                       {displaySlots.length > 0
                         ? 'Abre la puerta a su futuro'
@@ -2489,32 +2490,32 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => scrollToSection('dia-en-el-cole')}
-                      className="bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/20 text-white px-7 py-4 rounded-2xl font-bold text-base transition-all flex items-center justify-center gap-2"
+                      className="w-full sm:w-auto bg-white/10 hover:bg-white/15 border border-white/20 text-white px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-2"
                     >
                       <Compass size={18} className="text-amber-300" /> Vivir un día en el colegio
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4 pt-6 border-t border-white/10 max-w-xl">
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-5 sm:pt-6 border-t border-white/10 max-w-xl">
                     <div>
-                      <div className="text-xl sm:text-2xl font-extrabold text-amber-300">Desde 1966</div>
-                      <div className="text-[11px] text-slate-400">Tradición y arraigo en Madrid</div>
+                      <div className="text-base sm:text-2xl font-extrabold text-amber-300 leading-tight">Desde 1966</div>
+                      <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Tradición en Madrid</div>
                     </div>
                     <div>
-                      <div className="text-xl sm:text-2xl font-extrabold text-white">De 3 a 18 años</div>
-                      <div className="text-[11px] text-slate-400">Infantil a 4 Bachilleratos</div>
+                      <div className="text-base sm:text-2xl font-extrabold text-white leading-tight">De 3 a 18 años</div>
+                      <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Infantil a Bachillerato</div>
                     </div>
                     <div>
-                      <div className="text-xl sm:text-2xl font-extrabold text-white">Espíritu de familia</div>
-                      <div className="text-[11px] text-slate-400">Acompañamiento cercano</div>
+                      <div className="text-base sm:text-2xl font-extrabold text-white leading-tight">En familia</div>
+                      <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Trato cercano</div>
                     </div>
                   </div>
                 </div>
 
                 {/* Tarjeta Interactiva "Vistazo al Campus" */}
-                <div className="lg:col-span-5">
-                  <div className="bg-white/10 backdrop-blur-xl rounded-[2rem] p-3 border border-white/20 shadow-2xl">
-                    <div className="relative h-72 sm:h-80 rounded-[1.5rem] overflow-hidden">
+                <div className="lg:col-span-5 min-w-0">
+                  <div className="bg-white/10 rounded-[1.75rem] sm:rounded-[2rem] p-2.5 sm:p-3 border border-white/20 shadow-2xl">
+                    <div className="relative h-52 sm:h-80 rounded-[1.35rem] sm:rounded-[1.5rem] overflow-hidden">
                       <img
                         src={activeHeroSpot.img}
                         alt={activeHeroSpot.title}
@@ -4487,9 +4488,12 @@ export default function App() {
         </main>
       )}
 
-      {/* Barra inferior rápida en móvil para llegar al formulario con 1 toque */}
+      {/* Barra inferior rápida en móvil para llegar al formulario con 1 toque (con safe-area iOS) */}
       {view === 'landing' && (
-        <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-white/15 px-4 py-2.5 flex items-center justify-between gap-2.5 no-print">
+        <div
+          className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-white/15 px-3.5 pt-2.5 flex items-center justify-between gap-2.5 no-print"
+          style={{ paddingBottom: 'calc(0.65rem + env(safe-area-inset-bottom))' }}
+        >
           <button
             type="button"
             onClick={() => {
