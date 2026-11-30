@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   signInAnonymously,
   onAuthStateChanged,
   signInWithCustomToken,
+  signInWithEmailAndPassword,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -12,85 +13,35 @@ import {
   addDoc,
   onSnapshot,
   query,
-  orderBy,
+  where,
+  getDocs,
   deleteDoc,
   doc,
   setDoc,
+  updateDoc,
+  increment,
   Timestamp,
 } from 'firebase/firestore';
 import {
-  Calendar,
-  Clock,
-  Users,
-  CheckCircle,
-  Download,
-  Trash2,
-  Search,
-  School,
-  ChevronRight,
-  User,
-  Mail,
-  Phone,
-  Baby,
-  Lock,
-  Unlock,
-  MapPin,
-  Globe,
-  BookOpen,
-  Info,
-  MessageCircle,
-  Star,
-  ChevronDown,
-  ChevronUp,
-  Award,
-  Waves,
-  Utensils,
-  Leaf,
-  Cpu,
-  Mic,
-  Brain,
-  Languages,
-  FlaskConical,
-  Gamepad2,
-  Puzzle,
-  Sparkles,
-  Move,
-  Plane,
-  GraduationCap,
-  Instagram,
-  Music,
-  Glasses,
-  Printer,
-  CalendarPlus,
-  Coffee,
-  Presentation,
-  Dumbbell,
-  FileText,
-  Timer,
-  AlertCircle,
-  MonitorPlay,
-  Library,
-  Map as MapIcon,
-  Footprints,
-  ExternalLink,
-  Sun,
-  ArrowRight,
-  XCircle,
-  Ban,
-  Settings,
-  ToggleLeft,
-  ToggleRight,
-  Share2,
-  Navigation,
-  Copy,
-  PlusCircle,
-  RefreshCw,
+  Calendar, Clock, Users, CheckCircle, Download, Trash2, Search,
+  School, ChevronRight, User, Mail, Phone, Baby, Lock, MapPin,
+  Globe, BookOpen, Info, Star, ChevronDown, ChevronUp,
+  Waves, Utensils, Cpu, Mic, Brain, Languages,
+  FlaskConical, Sparkles, Move, GraduationCap,
+  Instagram, Printer, CalendarPlus, Coffee,
+  FileText, AlertCircle, Map as MapIcon, Sun,
+  Ban, Settings, Navigation,
+  PlusCircle, X, HeartHandshake, ShieldCheck,
+  ClipboardCopy, AlertTriangle, Send,  Check, Copy,
+  ChevronLeft, Maximize2, BellRing, MailCheck, SlidersHorizontal,
+  ArrowUpRight, Eye, QrCode, UserCheck, CalendarCheck,
+  Compass, Ticket, Share2, BarChart3, Filter, RefreshCw, MessageCircle
 } from 'lucide-react';
 
-// --- Configuración de Firebase ---
+// --- Configuración de Firebase (HÍBRIDA: PREVIEW + PRODUCCIÓN) ---
 const getFirebaseConfig = () => {
-  if (typeof __firebase_config !== 'undefined') {
-    return JSON.parse(__firebase_config);
+  if (typeof window !== 'undefined' && window.__firebase_config) {
+    return JSON.parse(window.__firebase_config);
   }
   return {
     apiKey: 'AIzaSyAeiZxdEoAhjCxk2jhVOKc_A7Ag7a455QM',
@@ -102,213 +53,404 @@ const getFirebaseConfig = () => {
   };
 };
 
-const firebaseConfig = getFirebaseConfig();
-const app = initializeApp(firebaseConfig);
+const app = initializeApp(getFirebaseConfig());
 const auth = getAuth(app);
 const db = getFirestore(app);
 
 const appId =
-  typeof __app_id !== 'undefined' ? __app_id : 'inscripciones-web-publica';
+  typeof window !== 'undefined' && window.__app_id
+    ? window.__app_id
+    : 'inscripciones-web-publica';
 
-// --- Configuración de la App ---
+// --- Constantes de Colecciones ---
 const COLLECTION_NAME = 'open_house_registrations_v2_sanbuenaventura';
 const CONFIG_COLLECTION_NAME = 'open_house_slots_config_v1';
 const SLOTS_COLLECTION_NAME = 'open_house_slots_data_v1';
-const ADMIN_PASSWORD = 'Itinerarium@1274';
+const SETTINGS_DOC_ID = 'site_settings_v1';
+const OCCUPANCY_DOC_ID = 'slot_occupancy_v1';
+
+// --- Constantes de la App (Clave protegida mediante hash SHA-256, nunca en texto plano) ---
+const ADMIN_KEY_SHA256 = '2e5290cc115ba0ad4e26b3958d9bdd58f4c21c2a6355f3139718d624af47f8f3';
 const DEFAULT_CONTACT_EMAIL = 'infantil@sanbuenaventura.org';
+
+const verifyAdminKeyHash = async (plainText) => {
+  if (!plainText || typeof window === 'undefined' || !window.crypto?.subtle) return false;
+  const encoder = new TextEncoder();
+  const data = encoder.encode(plainText);
+  const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+  const hashHex = Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return hashHex === ADMIN_KEY_SHA256;
+};
 const INSTAGRAM_URL = 'https://www.instagram.com/cs_buenaventura/?hl=es';
 const LOGO_URL = 'https://i.ibb.co/FLS9ybLj/cropped-Colegio-1.png';
-const MICOLE_URL =
-  'https://www.micole.net/madrid/madrid/colegio-san-buenaventura';
 
-// Fechas INICIALES (FIJAS - EI/EP)
-const DEFAULT_EI_EP_SLOTS = [
+// Sin fechas predefinidas: todas se crean y gestionan desde el Panel de Control
+const DEFAULT_EI_EP_SLOTS = [];
+const DEFAULT_ESO_SLOTS = [];
+
+const HIGH_DEMAND_THRESHOLD = 6;
+const DEFAULT_MAX_CAPACITY = 15;
+
+
+
+const DEFAULT_SETTINGS = {
+  bannerText: 'Jornadas de Puertas Abiertas · Colegio San Buenaventura Madrid',
+  bannerHighlight: 'Próxima convocatoria en preparación',
+  countdownDate: '',
+  countdownTitle: 'Cuenta atrás para el inicio de admisión',
+  emailProvider: 'webhook',
+  webhookUrl:
+    'https://script.google.com/macros/s/AKfycbwAsfxepWoaGuG1x6VIM_PocXiRCrikRs7E7AS56NYutZOeu6XkFSk--opK3OcyIHOrYQ/exec',
+  emailjsServiceId: '',
+  emailjsTemplateId: '',
+  emailjsPublicKey: '',
+};
+
+const driveImg = (id) => `https://drive.google.com/thumbnail?id=${id}&sz=w900`;
+
+const HERO_SPOTLIGHTS = [
   {
-    id: 'def_1',
-    date: '2026-02-17',
-    label: 'Martes 17 de Febrero',
-    times: ['14:20'],
-    group: 'EI_EP',
+    tag: 'Innovación & STEAM',
+    title: 'Laboratorio STEAM y Plató de Radio/TV',
+    desc: 'Robótica, sensores digitales en ciencias y comunicación audiovisual desde Primaria.',
+    img: driveImg('1h1cPNVg3FFzJmkLeeV223rTuz0mXpJVY'),
+    icon: Cpu,
   },
   {
-    id: 'def_2',
-    date: '2026-02-20',
-    label: 'Viernes 20 de Febrero',
-    times: ['09:10'],
-    group: 'EI_EP',
+    tag: 'Deporte & Bienestar',
+    title: 'Piscina Cubierta en Horario Escolar',
+    desc: 'Instalaciones deportivas propias integradas en el día a día del alumnado.',
+    img: 'https://i.ibb.co/prLwgXph/20251220-Instalaciones-colegio-San-Buenaventura-0272.jpg',
+    icon: Waves,
   },
   {
-    id: 'def_3',
-    date: '2026-02-25',
-    label: 'Miércoles 25 de Febrero',
-    times: ['09:10'],
-    group: 'EI_EP',
+    tag: 'Primeros Pasos',
+    title: 'Aulas de Infantil y Psicomotricidad',
+    desc: 'Espacios luminosos, cálidos y seguros pensados para aprender jugando.',
+    img: driveImg('1i9ntnOInqsvFdalZa_O0nYdS-ZletCAz'),
+    icon: Baby,
   },
   {
-    id: 'def_4',
-    date: '2026-02-27',
-    label: 'Viernes 27 de Febrero',
-    times: ['14:20'],
-    group: 'EI_EP',
-  },
-  {
-    id: 'def_5',
-    date: '2026-03-02',
-    label: 'Lunes 02 de Marzo',
-    times: ['14:20'],
-    group: 'EI_EP',
-  },
-  {
-    id: 'def_6',
-    date: '2026-03-11',
-    label: 'Miércoles 11 de Marzo',
-    times: ['09:10'],
-    group: 'EI_EP',
+    tag: 'Identidad Franciscana',
+    title: 'Valores, Cercanía y Familia',
+    desc: 'Un colegio cercano en Latina donde cada alumno es conocido por su nombre.',
+    img: driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv'),
+    icon: Sparkles,
   },
 ];
 
-// Imágenes de Instalaciones
+// Simulador "Un Día en el Colegio" + recomendador por etapa
+const DAY_IN_LIFE_DATA = [
+  {
+    id: 'infantil',
+    label: 'Infantil (3–5 años)',
+    recommendedGrade: 'Infantil 3 años',
+    birthHint: 'Nacidos en 2022–2024',
+    tagline: 'Aprender jugando en un entorno cálido y seguro',
+    timeline: [
+      { hour: '07:30', title: 'Madrugadores con desayuno', desc: 'Acogida temprana para facilitar la conciliación familiar.' },
+      { hour: '09:00', title: 'Asamblea e Inglés temprano', desc: 'Rutinas, lenguaje oral e inmersión lúdica en inglés.' },
+      { hour: '10:30', title: 'Psicomotricidad y Piscina', desc: 'Desarrollo motor en aula propia y natación cubierta.' },
+      { hour: '12:30', title: 'Cocina propia en el centro', desc: 'Menús elaborados cada mañana adaptados a alergias.' },
+      { hour: '14:15', title: 'Talleres sensoriales y lectura', desc: 'Apresto manipulativo, música y pizarras digitales.' },
+    ],
+  },
+  {
+    id: 'primaria',
+    label: 'Primaria (6–11 años)',
+    recommendedGrade: '1º Primaria',
+    birthHint: 'Nacidos en 2016–2021',
+    tagline: 'Proyectos anuales, Ajedrez Educativo y bilingüismo BEDA',
+    timeline: [
+      { hour: '09:00', title: 'Proyectos ABP por curso', desc: 'Creación de cuentos (1º), El Huerto (2º), El Acuario (3º), universos literarios (4º-5º).' },
+      { hour: '10:45', title: 'Inglés BEDA con nativos', desc: 'Conversación real y preparación oficial Cambridge.' },
+      { hour: '12:15', title: 'Ajedrez, Radio y Piscina', desc: 'Lógica matemática, oratoria en radio escolar y deporte.' },
+      { hour: '13:00', title: 'Comedor y patio', desc: 'Alimentación equilibrada y convivencia supervisada.' },
+      { hour: '14:15', title: 'Cooperativo y Chromebooks', desc: 'Trabajo por roles y competencia digital desde 5º.' },
+    ],
+  },
+  {
+    id: 'eso',
+    label: 'ESO (12–15 años)',
+    recommendedGrade: '1º ESO',
+    birthHint: 'Nacidos en 2012–2015',
+    tagline: 'Pensamiento crítico, sensores en laboratorio y plató de TV',
+    timeline: [
+      { hour: '08:15', title: 'Jornada continuada', desc: 'Arranque con materias troncales y rutinas de pensamiento.' },
+      { hour: '10:00', title: 'Laboratorio STEAM y Ciencias', desc: 'Experimentación con sensores de pH, temperatura y conductividad.' },
+      { hour: '11:30', title: 'BEDA, VOSE y Erasmus+', desc: 'Inglés comunicativo con nativos, teatro y proyectos europeos.' },
+      { hour: '12:30', title: 'Radio Escolar y Plató TV', desc: 'Proyectos audiovisuales, streaming y expresión oral.' },
+      { hour: '14:15', title: 'Orientación y Extraescolares', desc: 'Acompañamiento psicopedagógico, deportes y comedor opcional.' },
+    ],
+  },
+  {
+    id: 'bachillerato',
+    label: 'Bachillerato (16–18 años)',
+    recommendedGrade: '1º Bachillerato',
+    birthHint: 'Nacidos en 2010–2011',
+    tagline: 'Las 4 modalidades oficiales y preparación rigurosa para EvAU',
+    timeline: [
+      { hour: '08:15', title: 'Especialización por modalidad', desc: 'Ciencias/Tecnología, Humanidades/Sociales, Artes o General.' },
+      { hour: '10:15', title: 'Prácticas y Tecnología aplicada', desc: 'Laboratorios avanzados e integración del plató audiovisual.' },
+      { hour: '11:45', title: 'Inglés avanzado Cambridge', desc: 'Enfoque práctico BEDA hacia niveles B2/C1.' },
+      { hour: '12:45', title: 'Tutoría y Orientación EvAU', desc: 'Seguimiento individualizado y orientación universitaria.' },
+      { hour: '14:15', title: 'Autonomía y futuro', desc: 'Etapa sin uniforme con atención directa a cada alumno.' },
+    ],
+  },
+];
+
+const VISIT_INTEREST_TOPICS = [
+  'Cocina propia y alergias',
+  'Servicio de Madrugadores',
+  'Piscina cubierta',
+  'Programa BEDA / Cambridge',
+  'Proyecto STEAM y Chromebooks',
+  'Departamento de Orientación',
+  'Becas / Admisión',
+  'Vengo para varios hermanos',
+];
+
+const EDUCATIONAL_STAGES = [
+  {
+    id: 'infantil',
+    name: 'Ed. Infantil',
+    ages: '3 a 6 años',
+    schedule: 'Jornada Partida · 8:45/9:00 a 12:15/12:30 y 14:00/14:15 a 16:00/16:15',
+    badge: 'Desarrollo integral y juego',
+    color: 'from-emerald-600 to-teal-600',
+    pillBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    icon: Baby,
+    photo: driveImg('1i9ntnOInqsvFdalZa_O0nYdS-ZletCAz'),
+    photoCaption: 'Infantil disfrutando al aire libre en el patio del colegio',
+    defaultGrade: 'Infantil 3 años',
+    coordinator: 'Elena Díaz · coordinacion.infantil@sanbuenaventura.org',
+    summary:
+      'Construimos los cimientos de la autonomía, el lenguaje y la curiosidad científica en un entorno afectivo, seguro y estimulante.',
+    highlights: [
+      {
+        title: 'Apresto manipulativo y sensorial',
+        desc: 'Iniciación natural a la lectoescritura y al cálculo lógico a través de experiencias manipulativas.',
+      },
+      {
+        title: 'Psicomotricidad y Natación propia',
+        desc: 'Aula específica de psicomotricidad, programa de desarrollo básico y piscina cubierta en horario escolar.',
+      },
+      {
+        title: 'Aulas digitales e inglés temprano',
+        desc: 'Pizarras digitales interactivas en cada aula e inmersión lúdica en inglés desde los 3 años.',
+      },
+      {
+        title: 'Cuidado y conciliación familiar',
+        desc: 'Cocina propia con menús diarios adaptados a alergias y servicio de Madrugadores con desayuno.',
+      },
+    ],
+  },
+  {
+    id: 'primaria',
+    name: 'Ed. Primaria',
+    ages: '6 a 12 años',
+    schedule: 'Jornada Partida · 8:45/9:00 a 12:15/12:30 y 14:00/14:15 a 16:00/16:15',
+    badge: 'Proyectos y metodologías activas',
+    color: 'from-blue-600 to-indigo-600',
+    pillBg: 'bg-blue-50 text-blue-800 border-blue-200',
+    icon: BookOpen,
+    photo: driveImg('1h1cPNVg3FFzJmkLeeV223rTuz0mXpJVY'),
+    photoCaption: 'Trabajo cooperativo y competencia digital en las aulas de Primaria',
+    defaultGrade: '1º Primaria',
+    coordinator: 'José Manuel Santos · primaria@sanbuenaventura.org',
+    summary:
+      'Consolidamos el hábito de estudio, el trabajo cooperativo y el pensamiento lógico mediante proyectos anuales que conectan todas las áreas.',
+    highlights: [
+      {
+        title: 'Aprendizaje Basado en Proyectos (ABP)',
+        desc: 'Un proyecto anual integrador por curso: creación de cuentos en 1º, El Huerto en 2º, El Acuario en 3º o universos literarios en 4º y 5º.',
+      },
+      {
+        title: 'Ajedrez Educativo y Cooperativo',
+        desc: 'Ajedrez integrado para entrenar atención, memoria y lógica matemática, junto con aprendizaje cooperativo por roles.',
+      },
+      {
+        title: 'Programa BEDA e inmersiones',
+        desc: 'Mayor carga horaria de inglés, auxiliares de conversación nativos y preparación para exámenes oficiales Cambridge.',
+      },
+      {
+        title: 'Chromebooks y Radio Escolar',
+        desc: 'Introducción progresiva de Chromebooks desde 5º de Primaria y desarrollo de la oratoria en nuestra radio.',
+      },
+    ],
+  },
+  {
+    id: 'eso',
+    name: 'Ed. Secundaria (ESO)',
+    ages: '12 a 16 años',
+    schedule: 'Jornada Continuada · 8:15 a 14:15',
+    badge: 'Rigor académico y pensamiento crítico',
+    color: 'from-indigo-700 to-violet-700',
+    pillBg: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    icon: School,
+    photo: driveImg('1XL4Q9WKQoL1jTkRKR_hcs22CG24MtbYK'),
+    photoCaption: 'Acompañamiento cercano y metodologías activas en Secundaria',
+    defaultGrade: '1º ESO',
+    coordinator: 'Luis F. Redruello · secundaria@sanbuenaventura.org',
+    summary:
+      'Acompañamos la madurez académica y personal del adolescente combinando exigencia, destrezas de pensamiento y tecnología aplicada.',
+    highlights: [
+      {
+        title: 'Destrezas de Pensamiento y ABP',
+        desc: 'Combinamos enseñanza estructurada con proyectos transversales (como El Señor de los Anillos en 1º ESO) y rutinas de pensamiento.',
+      },
+      {
+        title: 'Laboratorios STEAM y Plató Audiovisual',
+        desc: 'Chromebooks en el aula, sensores digitales en ciencias (pH, conductividad, temperatura) y estudio de radio y TV/streaming.',
+      },
+      {
+        title: 'Inglés BEDA y Proyectos Erasmus+',
+        desc: 'Profesorado nativo, teatro en inglés, cine en versión original (VOSE) y apertura internacional europea.',
+      },
+      {
+        title: 'Orientación e Inclusión real',
+        desc: 'Departamento de Orientación cercano para adaptaciones, seguimiento del talento y orientación académica.',
+      },
+    ],
+  },
+  {
+    id: 'bachillerato',
+    name: 'Bachillerato',
+    ages: '16 a 18 años',
+    schedule: 'Jornada Continuada · 8:15 a 14:15 (Visitas Individuales)',
+    badge: 'Especialización y acceso EvAU',
+    color: 'from-amber-600 to-orange-600',
+    pillBg: 'bg-amber-50 text-amber-800 border-amber-200',
+    icon: GraduationCap,
+    photo: driveImg('1-2JAttS0y_nNmL9nM3mkNHLEJ3QAta2c'),
+    photoCaption: 'Prácticas científicas en el laboratorio de Bachillerato',
+    defaultGrade: '1º Bachillerato',
+    coordinator: 'Philippe Saint-Nard · coordinacion.bachillerato@sanbuenaventura.org',
+    summary:
+      'Preparación rigurosa y personalizada para la EvAU y los estudios superiores, con cuatro modalidades y acompañamiento vocacional continuo.',
+    highlights: [
+      {
+        title: 'Las 4 Modalidades Oficiales',
+        desc: 'Ciencias y Tecnología, Humanidades y Ciencias Sociales, Artes (Plásticas/Imagen/Diseño y Música/Escénicas) y Bachillerato General.',
+      },
+      {
+        title: 'Orientación Universitaria Individualizada',
+        desc: 'Seguimiento académico cercano por el profesorado y orientación vocacional adaptada a cada itinerario.',
+      },
+      {
+        title: 'Tecnología y Producción Audiovisual',
+        desc: 'Proyectos avanzados integrando el plató de televisión y radio del colegio en las materias tecnológicas.',
+      },
+      {
+        title: 'Certificación BEDA y Entrevistas',
+        desc: 'Inglés comunicativo orientado a Cambridge y visitas individuales personalizadas para las familias (sin uniforme).',
+      },
+    ],
+  },
+];
+
 const FACILITIES_IMAGES = [
   {
     id: 1,
-    title: 'Iglesia',
+    cat: 'Identidad',
+    title: 'Iglesia y Pastoral',
+    subtitle: 'Corazón de nuestros valores franciscanos',
     img: 'https://i.ibb.co/N6DvggGM/20251213-Instalaciones-colegio-San-Buenaventura-0029.jpg',
     icon: Sparkles,
-    cols: 'md:col-span-2',
   },
   {
     id: 9,
-    title: 'Lab. STEAM',
+    cat: 'Innovación',
+    title: 'Laboratorio STEAM',
+    subtitle: 'Robótica, programación y diseño 3D',
     img: 'https://i.ibb.co/nqLPjHjg/1706700906038.jpg',
     icon: Cpu,
-    cols: 'md:col-span-1',
   },
   {
     id: 8,
-    title: 'Piscina',
+    cat: 'Deporte',
+    title: 'Piscina Cubierta',
+    subtitle: 'Natación integrada en el horario escolar',
     img: 'https://i.ibb.co/prLwgXph/20251220-Instalaciones-colegio-San-Buenaventura-0272.jpg',
     icon: Waves,
-    cols: 'md:col-span-1',
   },
   {
     id: 2,
-    title: 'Radio',
+    cat: 'Innovación',
+    title: 'Radio Escolar',
+    subtitle: 'Oratoria y comunicación desde Infantil',
     img: 'https://i.ibb.co/8DpRPHzY/20251213-Instalaciones-colegio-San-Buenaventura-0108.jpg',
     icon: Mic,
-    cols: 'md:col-span-1',
   },
   {
     id: 3,
-    title: 'Ciencias',
+    cat: 'Innovación',
+    title: 'Lab. de Ciencias',
+    subtitle: 'Experimentación práctica y sensores digitales',
     img: 'https://i.ibb.co/5ggD6m1t/20251213-Instalaciones-colegio-San-Buenaventura-0166.jpg',
     icon: FlaskConical,
-    cols: 'md:col-span-1',
   },
   {
     id: 5,
-    title: 'Psicomotricidad',
+    cat: 'Infantil y Cuidado',
+    title: 'Aula de Psicomotricidad',
+    subtitle: 'Desarrollo motor y juego consciente',
     img: 'https://i.ibb.co/TD04CVFL/20251213-Instalaciones-colegio-San-Buenaventura-0213.jpg',
     icon: Move,
-    cols: 'md:col-span-2',
   },
   {
     id: 6,
-    title: 'Infantil',
+    cat: 'Infantil y Cuidado',
+    title: 'Aulas de Infantil',
+    subtitle: 'Espacios cálidos, luminosos y seguros',
     img: 'https://i.ibb.co/bjm0FN1p/20251213-Instalaciones-colegio-San-Buenaventura-0217.jpg',
     icon: Baby,
-    cols: 'md:col-span-1',
   },
   {
     id: 4,
-    title: 'Comedor',
+    cat: 'Infantil y Cuidado',
+    title: 'Comedor con Cocina Propia',
+    subtitle: 'Menús saludables elaborados cada día',
     img: 'https://i.ibb.co/kgcdMsrw/20251213-Instalaciones-colegio-San-Buenaventura-0194.jpg',
     icon: Utensils,
-    cols: 'md:col-span-1',
   },
   {
     id: 7,
-    title: 'Patio',
+    cat: 'Deporte',
+    title: 'Patios y Zonas Deportivas',
+    subtitle: 'Convivencia, deporte y aire libre',
     img: 'https://i.ibb.co/N6pfsHw0/20251213-Instalaciones-colegio-San-Buenaventura-0228.jpg',
     icon: Sun,
-    cols: 'md:col-span-2',
-  },
-];
-
-// Datos de Proyectos
-const PROJECTS_DATA = [
-  {
-    title: 'Natación',
-    icon: Waves,
-    color: 'text-indigo-600 bg-indigo-50',
-    border: 'border-indigo-500',
-    desc: 'Integrada en horario lectivo.',
   },
   {
-    title: 'Psicomotricidad',
-    icon: Move,
-    color: 'text-pink-600 bg-pink-50',
-    border: 'border-pink-300',
-    desc: 'Desarrollo integral del niño.',
+    id: 10,
+    cat: 'Deporte',
+    title: 'Sala de Ocio y Convivencia',
+    subtitle: 'Murales, futbolín, ping-pong y encuentro entre alumnos',
+    img: driveImg('1TlU2FhPbr-qdKBzLI8fpl9sN3xIuN9E6'),
+    icon: Users,
   },
   {
-    title: 'Identidad',
-    icon: Sparkles,
-    color: 'text-yellow-600 bg-yellow-50',
-    border: 'border-yellow-300',
-    desc: 'Valores franciscanos.',
+    id: 11,
+    cat: 'Identidad',
+    title: 'Día de la Paz y Convivencia',
+    subtitle: 'Celebraciones compartidas que unen a todo el colegio',
+    img: driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv'),
+    icon: HeartHandshake,
   },
   {
-    title: 'Cocina Propia',
-    icon: Utensils,
-    color: 'text-emerald-600 bg-emerald-50',
-    border: 'border-emerald-300',
-    desc: 'Menús saludables diarios.',
-  },
-  {
-    title: 'Orientación',
-    icon: Glasses,
-    color: 'text-teal-600 bg-teal-50',
-    border: 'border-teal-300',
-    desc: 'Acompañamiento personalizado.',
-  },
-  {
-    title: 'STEAM Labs',
+    id: 12,
+    cat: 'Innovación',
+    title: 'Prácticas en Laboratorio',
+    subtitle: 'Experimentación real en Ciencias y Bachillerato',
+    img: driveImg('1-2JAttS0y_nNmL9nM3mkNHLEJ3QAta2c'),
     icon: FlaskConical,
-    color: 'text-blue-600 bg-blue-50',
-    border: 'border-blue-300',
-    desc: 'Experimentación real.',
-  },
-  {
-    title: 'Radio',
-    icon: Mic,
-    color: 'text-red-600 bg-red-50',
-    border: 'border-red-300',
-    desc: 'Mejora de la oratoria.',
-  },
-  {
-    title: 'Ajedrez',
-    icon: Brain,
-    color: 'text-amber-600 bg-amber-50',
-    border: 'border-amber-300',
-    desc: 'Pensamiento estratégico.',
-  },
-  {
-    title: 'Música',
-    icon: Music,
-    color: 'text-violet-600 bg-violet-50',
-    border: 'border-violet-300',
-    desc: 'Sensibilidad artística.',
-  },
-  {
-    title: 'Plan Lector',
-    icon: BookOpen,
-    color: 'text-orange-600 bg-orange-50',
-    border: 'border-orange-300',
-    desc: 'Animación a la lectura.',
   },
 ];
 
-const GRADES_EI_EP = [
+const GRADES = [
   'Infantil 3 años',
   'Infantil 4 años',
   'Infantil 5 años',
@@ -318,8 +460,6 @@ const GRADES_EI_EP = [
   '4º Primaria',
   '5º Primaria',
   '6º Primaria',
-];
-const GRADES_ESO_BTO = [
   '1º ESO',
   '2º ESO',
   '3º ESO',
@@ -327,7 +467,6 @@ const GRADES_ESO_BTO = [
   '1º Bachillerato',
   '2º Bachillerato',
 ];
-const GRADES = [...GRADES_EI_EP, ...GRADES_ESO_BTO];
 
 const STAGE_CONTACTS = [
   {
@@ -336,7 +475,7 @@ const STAGE_CONTACTS = [
     role: 'Coordinadora',
     email: 'coordinacion.infantil@sanbuenaventura.org',
     Icon: Baby,
-    color: 'text-emerald-600 bg-emerald-50',
+    color: 'text-emerald-600 bg-emerald-50 border-emerald-100',
   },
   {
     stage: 'Primaria',
@@ -344,7 +483,7 @@ const STAGE_CONTACTS = [
     role: 'Director Pedagógico',
     email: 'primaria@sanbuenaventura.org',
     Icon: BookOpen,
-    color: 'text-blue-600 bg-blue-50',
+    color: 'text-blue-600 bg-blue-50 border-blue-100',
   },
   {
     stage: 'Secundaria',
@@ -352,7 +491,7 @@ const STAGE_CONTACTS = [
     role: 'Director Pedagógico',
     email: 'secundaria@sanbuenaventura.org',
     Icon: School,
-    color: 'text-indigo-600 bg-indigo-50',
+    color: 'text-indigo-600 bg-indigo-50 border-indigo-100',
   },
   {
     stage: 'Bachillerato',
@@ -360,29 +499,189 @@ const STAGE_CONTACTS = [
     role: 'Coordinador',
     email: 'coordinacion.bachillerato@sanbuenaventura.org',
     Icon: GraduationCap,
-    color: 'text-violet-600 bg-violet-50',
+    color: 'text-violet-600 bg-violet-50 border-violet-100',
   },
 ];
 
 const TOUR_STOPS = [
-  { name: 'Piscina', icon: Waves, color: 'bg-blue-100 text-blue-600' },
-  { name: 'Infantil', icon: Baby, color: 'bg-pink-100 text-pink-600' },
-  { name: 'Comedor', icon: Utensils, color: 'bg-emerald-100 text-emerald-600' },
-  {
-    name: 'Psicomotricidad',
-    icon: Move,
-    color: 'bg-orange-100 text-orange-600',
-  },
-  { name: 'STEAM', icon: Cpu, color: 'bg-indigo-100 text-indigo-600' },
-  { name: 'Radio', icon: Mic, color: 'bg-red-100 text-red-600' },
-  { name: 'Pastoral', icon: Sparkles, color: 'bg-yellow-100 text-yellow-600' },
+  { name: 'Piscina', icon: Waves },
+  { name: 'Infantil', icon: Baby },
+  { name: 'Comedor', icon: Utensils },
+  { name: 'Psicomotricidad', icon: Move },
+  { name: 'STEAM', icon: Cpu },
+  { name: 'Radio / TV', icon: Mic },
+  { name: 'Pastoral', icon: Sparkles },
 ];
 
-const HIGH_DEMAND_THRESHOLD = 6;
-const MAX_CAPACITY = 15;
+const formatDateToSpanishLabel = (isoDate) => {
+  if (!isoDate) return '';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const dateObj = new Date(y, m - 1, d);
+  const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const months = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
+  return `${days[dateObj.getDay()]} ${String(d).padStart(2, '0')} de ${months[dateObj.getMonth()]}`;
+};
 
-const CountdownTimer = ({ targetDate }) => {
+const generateBookingCode = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = 'SBV-';
+  for (let i = 0; i < 5; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+};
+
+// Sugiere automáticamente el curso según el año de nacimiento (para curso 2027-2028)
+const suggestGradeByBirthYear = (yearStr) => {
+  const year = parseInt(yearStr, 10);
+  if (isNaN(year) || yearStr.length !== 4) return '';
+  const map = {
+    2024: 'Infantil 3 años',
+    2023: 'Infantil 4 años',
+    2022: 'Infantil 5 años',
+    2021: '1º Primaria',
+    2020: '2º Primaria',
+    2019: '3º Primaria',
+    2018: '4º Primaria',
+    2017: '5º Primaria',
+    2016: '6º Primaria',
+    2015: '1º ESO',
+    2014: '2º ESO',
+    2013: '3º ESO',
+    2012: '4º ESO',
+    2011: '1º Bachillerato',
+    2010: '2º Bachillerato',
+  };
+  return map[year] || '';
+};
+
+const APPS_SCRIPT_SNIPPET = `var SHEET_NAME = "Inscripciones Puertas Abiertas - San Buenaventura";
+function logByDay(data) {
+  var files = DriveApp.getFilesByName(SHEET_NAME);
+  var ss = files.hasNext() ? SpreadsheetApp.open(files.next()) : SpreadsheetApp.create(SHEET_NAME);
+  var tab = String(data.selectedDate || "Sin fecha").replace(/[:\\\\/?*\\[\\]]/g, " ").substring(0, 90);
+  var sh = ss.getSheetByName(tab);
+  var cols = ["Horario","Código","Familia","¿Viene con hijo/a?","Asistentes","Alumno/a","Año","Curso","Teléfono","Email","Notas"];
+  if (!sh) { sh = ss.insertSheet(tab); sh.appendRow(cols); sh.setFrozenRows(1); }
+  sh.appendRow([data.selectedTime||"-", data.bookingCode||"-", data.parentName||"", data.comesWithChild||"Sí", data.attendeesCount||1, data.childName||"", data.childAge||"", data.interestedGrade||"", data.phone||"", data.email||"", data.notes||""]);
+}
+function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    try { logByDay(data); } catch (errSheet) {}
+    var subject = (data.isReschedule ? "Cambio de fecha confirmado - " : "Confirmación de asistencia - ") + "Colegio San Buenaventura (" + data.bookingCode + ")";
+    var qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=" + encodeURIComponent("SBV|" + data.bookingCode + "|" + data.parentName + "|" + data.selectedDate);
+    var gcalBtn = data.googleCalendarUrl
+      ? "<a href='" + data.googleCalendarUrl + "' style='display:inline-block;background:#1e1b4b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold;font-size:14px;margin-right:8px'>+ Añadir a Google Calendar</a>"
+      : "";
+    var htmlBody =
+      "<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden'>" +
+      "<div style='background:#1e1b4b;color:#fff;padding:24px;text-align:center'>" +
+      "<h2 style='margin:0'>Colegio San Buenaventura</h2>" +
+      "<p style='margin:6px 0 0;color:#fbbf24;font-size:12px'>JORNADAS DE PUERTAS ABIERTAS</p></div>" +
+      "<div style='padding:24px;color:#1e293b'>" +
+      "<p>Estimada familia <strong>" + data.parentName + "</strong>,</p>" +
+      "<p>Confirmamos vuestra visita para <strong>" + data.childName + "</strong> (" + data.interestedGrade + ").</p>" +
+      "<div style='background:#f8fafc;border-radius:12px;padding:16px;margin:18px 0;border:1px solid #e2e8f0'>" +
+      "<p style='margin:4px 0'><strong>Código:</strong> " + data.bookingCode + "</p>" +
+      "<p style='margin:4px 0'><strong>Día:</strong> " + data.selectedDate + " · <strong>Hora:</strong> " + data.selectedTime + "</p>" +
+      "<p style='margin:4px 0'><strong>Asistentes:</strong> " + data.attendeesCount + " (" + (data.comesWithChild || "Con hijo/a") + ")</p>" +
+      "<img src='" + qrUrl + "' width='100' height='100' style='margin-top:10px;border-radius:8px'/></div>" +
+      "<div style='margin:18px 0'>" + gcalBtn + "</div>" +
+      "<p style='font-size:13px;color:#475569'>C/ de El Greco 16, 28011 Madrid. Adjuntamos archivo .ics para iPhone/Outlook.</p>" +
+      "</div></div>";
+
+    var mailOptions = { to: data.email, subject: subject, htmlBody: htmlBody };
+    if (data.rawDate && data.selectedTime && data.selectedTime.indexOf(":") !== -1) {
+      var start = new Date(data.rawDate + "T" + data.selectedTime + ":00");
+      var end = new Date(start.getTime() + 90 * 60 * 1000);
+      var fmt = function(d) { return Utilities.formatDate(d, "UTC", "yyyyMMdd'T'HHmmss'Z'"); };
+      var ics = ["BEGIN:VCALENDAR","VERSION:2.0","METHOD:REQUEST","BEGIN:VEVENT","UID:"+data.bookingCode+"@sanbuenaventura.org","DTSTAMP:"+fmt(new Date()),"DTSTART:"+fmt(start),"DTEND:"+fmt(end),"SUMMARY:Jornada Puertas Abiertas - Colegio San Buenaventura","LOCATION:Colegio San Buenaventura\\, C/ de El Greco 16\\, 28011 Madrid","END:VEVENT","END:VCALENDAR"].join("\\r\\n");
+      mailOptions.attachments = [Utilities.newBlob(ics, "text/calendar; charset=utf-8; method=REQUEST", "visita-san-buenaventura.ics")];
+    }
+    MailApp.sendEmail(mailOptions);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.toString() })).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+// --- Toast posicionado abajo-izquierda para no tapar nunca botones de cabecera ---
+const Toast = ({ message, type, onClose }) => {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 4200);
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  const styles = {
+    success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-50',
+    error: 'bg-rose-950/95 border-rose-500/40 text-rose-50',
+    info: 'bg-slate-900/95 border-indigo-400/40 text-slate-50',
+  };
+
+  return (
+    <div
+      className={`fixed bottom-5 left-5 z-[300] flex items-center gap-3 px-5 py-3.5 rounded-2xl border shadow-2xl backdrop-blur-xl animate-fade-in max-w-md no-print ${styles[type]}`}
+    >
+      {type === 'success' && <CheckCircle size={19} className="text-emerald-400 shrink-0" />}
+      {type === 'error' && <AlertCircle size={19} className="text-rose-400 shrink-0" />}
+      {type === 'info' && <Info size={19} className="text-indigo-400 shrink-0" />}
+      <span className="font-medium text-sm">{message}</span>
+      <button onClick={onClose} className="opacity-60 hover:opacity-100 transition-opacity ml-1">
+        <X size={16} />
+      </button>
+    </div>
+  );
+};
+
+const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, password, setPassword }) => {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm animate-fade-in p-4">
+      <div className="bg-white p-8 rounded-3xl shadow-2xl max-w-sm w-full border border-slate-100">
+        <div className="text-center mb-6">
+          <div className="w-16 h-16 bg-rose-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-rose-600">
+            <AlertTriangle size={30} />
+          </div>
+          <h3 className="text-xl font-bold text-slate-900">¿Eliminar registro?</h3>
+          <p className="text-slate-500 text-sm mt-2">
+            Esta acción es permanente. Introduce la clave de centro para confirmar.
+          </p>
+        </div>
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Clave de administrador"
+          className="w-full border border-slate-200 rounded-xl p-3.5 mb-6 focus:ring-2 focus:ring-rose-500 outline-none text-center bg-slate-50"
+          autoFocus
+        />
+        <div className="flex gap-3">
+          <button
+            onClick={onClose}
+            className="flex-1 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition-colors"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={onConfirm}
+            className="flex-1 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 transition-colors shadow-lg shadow-rose-200"
+          >
+            Eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const CountdownTimer = ({ targetDate, title }) => {
   const calculateTimeLeft = () => {
+    if (!targetDate) return null;
     const difference = +new Date(targetDate) - +new Date();
     if (difference > 0) {
       return {
@@ -394,34 +693,32 @@ const CountdownTimer = ({ targetDate }) => {
     }
     return null;
   };
+
   const [timeLeft, setTimeLeft] = useState(calculateTimeLeft());
+
   useEffect(() => {
+    setTimeLeft(calculateTimeLeft());
     const timer = setInterval(() => setTimeLeft(calculateTimeLeft()), 1000);
     return () => clearInterval(timer);
   }, [targetDate]);
 
-  if (!timeLeft)
-    return (
-      <div className="inline-flex items-center gap-2 py-2 px-6 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 shadow-sm animate-pulse mb-8">
-        ¡El periodo de admisión ha comenzado!
-      </div>
-    );
+  if (!targetDate || !timeLeft) return null;
 
   return (
-    <div className="flex flex-col items-center mb-10">
-      <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">
-        Tiempo para el inicio de admisión
+    <div className="inline-flex flex-col items-start mb-4 animate-fade-in">
+      <p className="text-[11px] font-bold text-amber-300 uppercase tracking-[0.2em] mb-2">
+        {title || 'Próximo inicio de admisión'}
       </p>
-      <div className="flex gap-3 justify-center animate-fade-in">
-        {Object.keys(timeLeft).map((interval) => (
+      <div className="flex gap-2">
+        {Object.entries(timeLeft).map(([interval, val]) => (
           <div
             key={interval}
-            className="flex flex-col items-center bg-white/30 backdrop-blur-md rounded-lg p-2 min-w-[65px] border border-white/40 shadow-lg"
+            className="flex flex-col items-center bg-white/10 backdrop-blur-md rounded-xl px-3 py-2 min-w-[58px] border border-white/15"
           >
-            <span className="text-xl md:text-2xl font-extrabold text-slate-800 drop-shadow-sm">
-              {timeLeft[interval]}
+            <span className="text-lg font-extrabold text-white tabular-nums">
+              {String(val).padStart(2, '0')}
             </span>
-            <span className="text-[10px] uppercase text-slate-600 font-bold tracking-widest">
+            <span className="text-[9px] uppercase text-amber-300 font-bold tracking-widest">
               {interval}
             </span>
           </div>
@@ -436,89 +733,190 @@ export default function App() {
   const [view, setView] = useState('landing');
   const [registrations, setRegistrations] = useState([]);
   const [availableSlots, setAvailableSlots] = useState([]);
+  const [siteSettings, setSiteSettings] = useState(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [scrolled, setScrolled] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const progressBarRef = useRef(null);
   const [slotStatus, setSlotStatus] = useState({});
-  const [openFaq, setOpenFaq] = useState(null);
+  const [openFaq, setOpenFaq] = useState(0);
   const [formError, setFormError] = useState('');
+  const [toast, setToast] = useState(null);
+
+  // Interactive showcase states
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [galleryFilter, setGalleryFilter] = useState('Todas');
+  const [activeStageIdx, setActiveStageIdx] = useState(0);
+  const [activeDayIdx, setActiveDayIdx] = useState(0);
+  const [heroSpotIdx, setHeroSpotIdx] = useState(0);
+  const [selectedTopics, setSelectedTopics] = useState([]);
+  const [qrFailed, setQrFailed] = useState(false);
+
+  // Portal "Mi Reserva" para familias
+  const [showLookupModal, setShowLookupModal] = useState(false);
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResult, setLookupResult] = useState(null);
+  const [lookupSearched, setLookupSearched] = useState(false);
+  const [rescheduleMode, setRescheduleMode] = useState(false);
+  const [rescheduleSaving, setRescheduleSaving] = useState(false);
+  const [autoDetectedGrade, setAutoDetectedGrade] = useState(false);
+
   const [formData, setFormData] = useState({
     parentName: '',
     email: '',
     phone: '',
     childName: '',
     childAge: '',
-    currentSchool: '',
     interestedGrade: '',
     selectedDate: '',
     selectedTime: '',
-    attendeesCount: 1,
+    selectedSlotRawDate: '',
+    attendeesCount: 2,
+    comesWithChild: 'Sí, con nuestro/a hijo/a',
+    notes: '',
     acceptPrivacy: false,
   });
+
+  const [lastBooking, setLastBooking] = useState(null);
+
+  // Admin states
+  const [isAdminSession, setIsAdminSession] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
   const [adminPassInput, setAdminPassInput] = useState('');
+  const [publicOccupancy, setPublicOccupancy] = useState({});
+  const [adminTab, setAdminTab] = useState('registrations');
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterStage, setFilterStage] = useState('ALL');
+  const [filterDateLabel, setFilterDateLabel] = useState('ALL');
+
   const [newSlotDate, setNewSlotDate] = useState('');
-  const [newSlotTime, setNewSlotTime] = useState('');
+  const [newSlotTime, setNewSlotTime] = useState('09:10');
   const [newSlotLabel, setNewSlotLabel] = useState('');
   const [newSlotGroup, setNewSlotGroup] = useState('EI_EP');
+  const [newSlotCapacity, setNewSlotCapacity] = useState(15);
 
+  const [settingsDraft, setSettingsDraft] = useState(DEFAULT_SETTINGS);
+  const [testingEmail, setTestingEmail] = useState(false);
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [selectedDeleteId, setSelectedDeleteId] = useState(null);
+  const [deletePassword, setDeletePassword] = useState('');
+
+  const getPublicDataRef = (colName) =>
+    collection(db, 'artifacts', appId, 'public', 'data', colName);
+  const getPublicDocRef = (colName, docId) =>
+    doc(db, 'artifacts', appId, 'public', 'data', colName, docId);
+
+  // Ocupación blindada: en público usa solo contadores agregados; en Admin usa el conteo exacto
   const slotOccupancy = useMemo(() => {
+    if (!isAdminSession) return publicOccupancy;
     const counts = {};
     registrations.forEach((reg) => {
-      const key = `${reg.selectedDate}_${reg.selectedTime}`;
-      counts[key] = (counts[key] || 0) + 1;
+      if (reg.selectedDate && reg.selectedTime && !reg.isWaitlist && reg.status !== 'cancelled') {
+        const key = `${reg.selectedDate}_${reg.selectedTime}`;
+        counts[key] = (counts[key] || 0) + 1;
+      }
     });
     return counts;
-  }, [registrations]);
+  }, [isAdminSession, publicOccupancy, registrations]);
 
   const displaySlots = useMemo(() => {
-    const combined = [...DEFAULT_EI_EP_SLOTS, ...availableSlots];
+    const combined = [...DEFAULT_EI_EP_SLOTS, ...DEFAULT_ESO_SLOTS, ...availableSlots];
     return combined.sort((a, b) => {
-      const dateA = a.date;
-      const dateB = b.date;
-      if (dateA < dateB) return -1;
-      if (dateA > dateB) return 1;
-      return a.times[0].localeCompare(b.times[0]);
+      if (a.date < b.date) return -1;
+      if (a.date > b.date) return 1;
+      return (a.times?.[0] || '').localeCompare(b.times?.[0] || '');
     });
   }, [availableSlots]);
 
-  const slotsEI_EP = displaySlots.filter((s) => s.group === 'EI_EP');
-  const slotsESO_BTO = displaySlots.filter((s) => s.group === 'ESO_BTO');
+  const slotsEI_EP = useMemo(() => displaySlots.filter((s) => s.group === 'EI_EP'), [displaySlots]);
+  const slotsESO = useMemo(() => displaySlots.filter((s) => s.group === 'ESO'), [displaySlots]);
 
-  let relevantSlots = [];
-  if (formData.interestedGrade) {
-    if (GRADES_ESO_BTO.includes(formData.interestedGrade))
-      relevantSlots = slotsESO_BTO;
-    else if (GRADES_EI_EP.includes(formData.interestedGrade))
-      relevantSlots = slotsEI_EP;
-  }
+  const isBachillerato = formData.interestedGrade.includes('Bachillerato');
+
+  const relevantSlots = useMemo(() => {
+    if (!formData.interestedGrade || isBachillerato) return [];
+    const isESO = ['1º ESO', '2º ESO', '3º ESO', '4º ESO'].includes(formData.interestedGrade);
+    return isESO ? slotsESO : slotsEI_EP;
+  }, [formData.interestedGrade, isBachillerato, slotsESO, slotsEI_EP]);
+
+  // Verifica si hay al menos 1 horario realmente abierto y con plazas libres
+  const hasAnyAvailableSlot = useMemo(() => {
+    return relevantSlots.some((slot) => {
+      if (slotStatus[slot.id] === false) return false;
+      const maxCap = slot.capacity || DEFAULT_MAX_CAPACITY;
+      return slot.times.some((time) => {
+        const count = slotOccupancy[`${slot.label}_${time}`] || 0;
+        return count < maxCap;
+      });
+    });
+  }, [relevantSlots, slotStatus, slotOccupancy]);
+
+  // Lista Prioritaria inteligente: se activa si no hay fechas O si todas están completas/cerradas
+  const isWaitlistMode = Boolean(
+    formData.interestedGrade && !isBachillerato && !hasAnyAvailableSlot
+  );
+
+  const filteredGallery = useMemo(() => {
+    if (galleryFilter === 'Todas') return FACILITIES_IMAGES;
+    return FACILITIES_IMAGES.filter((f) => f.cat === galleryFilter);
+  }, [galleryFilter]);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const timer = setInterval(() => {
+      setHeroSpotIdx((prev) => (prev + 1) % HERO_SPOTLIGHTS.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [view]);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-      const totalScroll = document.documentElement.scrollTop;
-      const windowHeight =
-        document.documentElement.scrollHeight -
-        document.documentElement.clientHeight;
-      const scroll = `${totalScroll / windowHeight}`;
-      setScrollProgress(Number(scroll));
+    let rafId = 0;
+    let lastScrolled = window.scrollY > 24;
+    const updateScroll = () => {
+      rafId = 0;
+      const y = window.scrollY;
+      const isNowScrolled = y > 24;
+      if (isNowScrolled !== lastScrolled) {
+        lastScrolled = isNowScrolled;
+        setScrolled(isNowScrolled);
+      }
+      if (progressBarRef.current) {
+        const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const ratio = totalHeight > 0 ? Math.min(1, Math.max(0, y / totalHeight)) : 0;
+        progressBarRef.current.style.transform = `scaleX(${ratio})`;
+      }
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const handleScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScroll);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
+
+  // Soporte de teclado para Lightbox
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      if (e.key === 'ArrowRight') setLightboxIndex((i) => (i === null ? null : (i + 1) % FACILITIES_IMAGES.length));
+      if (e.key === 'ArrowLeft')
+        setLightboxIndex((i) => (i === null ? null : (i - 1 + FACILITIES_IMAGES.length) % FACILITIES_IMAGES.length));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIndex]);
 
   useEffect(() => {
     const initAuth = async () => {
       try {
-        if (
-          typeof __initial_auth_token !== 'undefined' &&
-          __initial_auth_token
-        ) {
-          await signInWithCustomToken(auth, __initial_auth_token);
+        if (typeof window !== 'undefined' && window.__initial_auth_token) {
+          await signInWithCustomToken(auth, window.__initial_auth_token);
         } else {
           await signInAnonymously(auth);
         }
@@ -531,93 +929,364 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  // Suscripciones PÚBLICAS (cero datos personales de familias expuestos en el navegador)
   useEffect(() => {
     if (!user) return;
-    const unsubReg = onSnapshot(
-      query(
-        collection(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME)
-      ),
-      (snapshot) => {
-        const data = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-          createdAt: doc.data().createdAt?.toDate() || new Date(),
-        }));
 
-        // Ordenar: Primero por índice del curso (GRADES), luego por fecha de creación
-        data.sort((a, b) => {
-          const indexA = GRADES.indexOf(a.interestedGrade);
-          const indexB = GRADES.indexOf(b.interestedGrade);
-
-          if (indexA !== -1 && indexB !== -1) {
-            // Si ambos cursos existen en la lista, ordenar por su posición
-            return indexA - indexB;
+    const unsubConfig = onSnapshot(
+      query(getPublicDataRef(CONFIG_COLLECTION_NAME)),
+      (snap) => {
+        const config = {};
+        snap.docs.forEach((d) => {
+          if (d.id === SETTINGS_DOC_ID) {
+            const loaded = { ...DEFAULT_SETTINGS, ...d.data() };
+            setSiteSettings(loaded);
+            setSettingsDraft(loaded);
+          } else if (d.id === OCCUPANCY_DOC_ID) {
+            setPublicOccupancy((d.data().counts || {}));
+          } else {
+            config[d.id] = d.data().isOpen;
           }
-
-          // Si alguno no tiene curso o no está en la lista (raro), fallback a fecha
-          return b.createdAt - a.createdAt;
         });
-
-        setRegistrations(data);
+        setSlotStatus(config);
+        setLoading(false);
+      },
+      (error) => {
+        console.error('Error fetching config', error);
         setLoading(false);
       }
     );
-    const unsubConfig = onSnapshot(
-      query(
-        collection(
-          db,
-          'artifacts',
-          appId,
-          'public',
-          'data',
-          CONFIG_COLLECTION_NAME
-        )
-      ),
-      (snap) => {
-        const config = {};
-        snap.docs.forEach((d) => (config[d.id] = d.data().isOpen));
-        setSlotStatus(config);
-      }
-    );
+
     const unsubSlots = onSnapshot(
-      query(
-        collection(
-          db,
-          'artifacts',
-          appId,
-          'public',
-          'data',
-          SLOTS_COLLECTION_NAME
-        ),
-        orderBy('date')
-      ),
+      query(getPublicDataRef(SLOTS_COLLECTION_NAME)),
       (snap) => {
-        setAvailableSlots(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      }
+        const slots = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        slots.sort((a, b) => (a.date > b.date ? 1 : -1));
+        setAvailableSlots(slots);
+      },
+      (error) => console.error('Error fetching slots', error)
     );
+
     return () => {
-      unsubReg();
       unsubConfig();
       unsubSlots();
     };
   }, [user]);
 
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
+  // Suscripción PRIVADA a inscripciones: SOLO se activa tras iniciar sesión en Centro
+  useEffect(() => {
+    if (!user || !isAdminSession) {
+      setRegistrations([]);
+      return;
+    }
+
+    const unsubReg = onSnapshot(
+      query(getPublicDataRef(COLLECTION_NAME)),
+      (snapshot) => {
+        const data = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+          createdAt: d.data().createdAt?.toDate() || new Date(),
+        }));
+        data.sort((a, b) => b.createdAt - a.createdAt);
+        setRegistrations(data);
+
+        // Sincronizar contadores agregados públicos sin exponer ningún dato personal
+        const syncedCounts = {};
+        data.forEach((reg) => {
+          if (reg.selectedDate && reg.selectedTime && !reg.isWaitlist && reg.status !== 'cancelled') {
+            const key = `${reg.selectedDate}_${reg.selectedTime}`;
+            syncedCounts[key] = (syncedCounts[key] || 0) + 1;
+          }
+        });
+        setDoc(
+          getPublicDocRef(CONFIG_COLLECTION_NAME, OCCUPANCY_DOC_ID),
+          { counts: syncedCounts },
+          { merge: false }
+        ).catch((e) => console.error('Sync occupancy error:', e));
+      },
+      (error) => console.error('Error fetching registrations', error)
+    );
+
+    return () => unsubReg();
+  }, [user, isAdminSession]);
+
+  const showToast = (msg, type = 'info') => {
+    setToast({ msg, type });
+  };
+
+  const scrollToSection = (id) => {
+    if (view !== 'landing') {
+      setView('landing');
+      setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+    } else {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const goToBookingWithGrade = (grade) => {
+    if (grade) {
+      setLastBooking(null);
+      setFormData((prev) => ({
+        ...prev,
+        interestedGrade: grade,
+        selectedDate: '',
+        selectedTime: '',
+        selectedSlotRawDate: '',
+      }));
+    }
+    scrollToSection('inscripcion');
+  };
+
+  const toggleVisitTopic = (topic) => {
+    setSelectedTopics((prev) =>
+      prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic]
+    );
+  };
+
+  const buildGoogleCalendarUrl = (data, code = '') => {
+    if (!data || data.selectedDate === 'Visita Individual' || data.isWaitlist) return '';
+    const slot = displaySlots.find((s) => s.label === data.selectedDate);
+    const rawDate = data.selectedSlotRawDate || data.rawDate || slot?.date;
+    let datesParam = '';
+    if (rawDate && data.selectedTime && String(data.selectedTime).includes(':')) {
+      try {
+        const startDate = new Date(`${rawDate}T${data.selectedTime}:00`);
+        const endDate = new Date(startDate.getTime() + 90 * 60 * 1000);
+        const formatGCal = (date) => date.toISOString().replace(/-|:|\.\d+/g, '');
+        datesParam = `&dates=${formatGCal(startDate)}/${formatGCal(endDate)}`;
+      } catch (e) {
+        console.error('Error parsing date', e);
+      }
+    }
+    const title = encodeURIComponent('Jornada Puertas Abiertas · Colegio San Buenaventura');
+    const details = encodeURIComponent(
+      `Reserva ${code}\nAlumno/a: ${data.childName} (${data.interestedGrade})\nAsistentes: ${data.attendeesCount || 1}`
+    );
+    const location = encodeURIComponent(
+      'Colegio San Buenaventura, C/ de El Greco 16, 28011 Madrid'
+    );
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&location=${location}${datesParam}`;
+  };
+
+  const adjustPublicOccupancy = async (slotKey, delta) => {
+    if (!slotKey || slotKey.includes('Visita Individual') || slotKey.includes('Lista de Aviso')) return;
+    try {
+      await setDoc(
+        getPublicDocRef(CONFIG_COLLECTION_NAME, OCCUPANCY_DOC_ID),
+        { counts: { [slotKey]: increment(delta) } },
+        { merge: true }
+      );
+    } catch (e) {
+      console.error('Occupancy update error:', e);
+    }
+  };
+
+  // Búsqueda puntual en Firestore para "Mi Reserva" (sin descargar la lista global)
+  const handleLookupBooking = async (e) => {
+    e.preventDefault();
+    const raw = lookupQuery.trim();
+    if (!raw) return;
+    setLookupSearched(false);
+    try {
+      let snap;
+      if (raw.includes('@')) {
+        snap = await getDocs(
+          query(getPublicDataRef(COLLECTION_NAME), where('email', '==', raw))
+        );
+        if (snap.empty && raw !== raw.toLowerCase()) {
+          snap = await getDocs(
+            query(getPublicDataRef(COLLECTION_NAME), where('email', '==', raw.toLowerCase()))
+          );
+        }
+      } else {
+        snap = await getDocs(
+          query(getPublicDataRef(COLLECTION_NAME), where('bookingCode', '==', raw.toUpperCase()))
+        );
+      }
+      const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const activeFirst = docs.find((d) => d.status !== 'cancelled') || docs[0] || null;
+      setLookupResult(activeFirst);
+    } catch (err) {
+      console.error('Lookup error:', err);
+      setLookupResult(null);
+    } finally {
+      setLookupSearched(true);
+      setRescheduleMode(false);
+    }
+  };
+
+  const handleRescheduleFromLookup = async (slot, time) => {
+    if (!lookupResult) return;
+    setRescheduleSaving(true);
+    try {
+      const oldKey =
+        lookupResult.selectedDate && lookupResult.selectedTime && !lookupResult.isWaitlist
+          ? `${lookupResult.selectedDate}_${lookupResult.selectedTime}`
+          : '';
+      const newKey = `${slot.label}_${time}`;
+      const updatedFields = {
+        selectedDate: slot.label,
+        selectedTime: time,
+        selectedSlotRawDate: slot.date,
+        isWaitlist: false,
+        status: 'confirmed',
+      };
+      await updateDoc(getPublicDocRef(COLLECTION_NAME, lookupResult.id), updatedFields);
+      if (oldKey) await adjustPublicOccupancy(oldKey, -1);
+      await adjustPublicOccupancy(newKey, 1);
+      const updatedBooking = { ...lookupResult, ...updatedFields };
+      const gcalUrl = buildGoogleCalendarUrl(updatedBooking, updatedBooking.bookingCode || '');
+      const emailSent = await sendConfirmationEmail({
+        bookingCode: updatedBooking.bookingCode || '',
+        parentName: updatedBooking.parentName,
+        email: updatedBooking.email,
+        phone: updatedBooking.phone,
+        childName: updatedBooking.childName,
+        childAge: updatedBooking.childAge,
+        interestedGrade: updatedBooking.interestedGrade,
+        selectedDate: slot.label,
+        selectedTime: time,
+        rawDate: slot.date,
+        googleCalendarUrl: gcalUrl,
+        attendeesCount: Number(updatedBooking.attendeesCount) || 1,
+        isReschedule: true,
+      });
+      setLookupResult({ ...updatedBooking, emailSent });
+      setRescheduleMode(false);
+      showToast(
+        emailSent
+          ? 'Fecha cambiada y nueva confirmación enviada por correo'
+          : 'Fecha actualizada correctamente en tu pase digital',
+        'success'
+      );
+    } catch (err) {
+      console.error(err);
+      showToast('No se pudo cambiar la fecha. Inténtalo de nuevo.', 'error');
+    } finally {
+      setRescheduleSaving(false);
+    }
+  };
+
+  const handleCancelFromLookup = async (regId) => {
+    if (!confirm('¿Seguro que deseas anular tu asistencia para liberar la plaza?')) return;
+    try {
+      const oldKey =
+        lookupResult?.selectedDate && lookupResult?.selectedTime && !lookupResult?.isWaitlist
+          ? `${lookupResult.selectedDate}_${lookupResult.selectedTime}`
+          : '';
+      await updateDoc(getPublicDocRef(COLLECTION_NAME, regId), {
+        status: 'cancelled',
+      });
+      if (oldKey) await adjustPublicOccupancy(oldKey, -1);
+      setLookupResult((prev) => (prev ? { ...prev, status: 'cancelled' } : null));
+      setRescheduleMode(false);
+      showToast('Plaza liberada correctamente. ¡Gracias por avisar!', 'info');
+    } catch (err) {
+      console.error(err);
+      showToast('No se pudo actualizar la reserva', 'error');
+    }
+  };
+
+  const sendConfirmationEmail = async (payload) => {
+    if (siteSettings.emailProvider === 'webhook' && siteSettings.webhookUrl) {
+      try {
+        await fetch(siteSettings.webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+        });
+        return true;
+      } catch (err) {
+        console.error('Webhook email error:', err);
+        return false;
+      }
+    }
+
+    if (
+      siteSettings.emailProvider === 'emailjs' &&
+      siteSettings.emailjsServiceId &&
+      siteSettings.emailjsTemplateId &&
+      siteSettings.emailjsPublicKey
+    ) {
+      try {
+        const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            service_id: siteSettings.emailjsServiceId,
+            template_id: siteSettings.emailjsTemplateId,
+            user_id: siteSettings.emailjsPublicKey,
+            template_params: {
+              to_email: payload.email,
+              parent_name: payload.parentName,
+              child_name: payload.childName,
+              interested_grade: payload.interestedGrade,
+              visit_date: payload.selectedDate,
+              visit_time: payload.selectedTime,
+              attendees_count: payload.attendeesCount,
+              booking_code: payload.bookingCode,
+              google_calendar_url: payload.googleCalendarUrl || '',
+            },
+          }),
+        });
+        return res.ok;
+      } catch (err) {
+        console.error('EmailJS error:', err);
+        return false;
+      }
+    }
+    return false;
+  };
+
+  const handleInputChange = (
+    e
+  ) => {
+    const target = e.target;
+    const { name, value, type, checked } = target;
+
+    if (name === 'childAge') {
+      const suggested = suggestGradeByBirthYear(value);
+      setFormData((prev) => ({
+        ...prev,
+        childAge: value,
+        ...(suggested
+          ? {
+              interestedGrade: suggested,
+              selectedDate: '',
+              selectedTime: '',
+              selectedSlotRawDate: '',
+            }
+          : {}),
+      }));
+      setAutoDetectedGrade(Boolean(suggested));
+      if (formError) setFormError('');
+      return;
+    }
+
+    if (name === 'interestedGrade') {
+      setAutoDetectedGrade(false);
+    }
+
     setFormData((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
+      ...(name === 'interestedGrade'
+        ? { selectedDate: '', selectedTime: '', selectedSlotRawDate: '' }
+        : {}),
     }));
-    if (name === 'interestedGrade')
-      setFormData((prev) => ({ ...prev, selectedDate: '', selectedTime: '' }));
     if (formError) setFormError('');
   };
 
-  const handleSlotSelect = (date, time) => {
+  const handleSlotSelect = (label, time, rawDate) => {
     setFormData((prev) => ({
       ...prev,
-      selectedDate: date,
+      selectedDate: label,
       selectedTime: time,
+      selectedSlotRawDate: rawDate,
     }));
     if (formError) setFormError('');
   };
@@ -625,1129 +1294,2500 @@ export default function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!user) return;
-
-    // Validación estricta de todos los campos obligatorios
-    if (
-      !formData.parentName ||
-      !formData.email ||
-      !formData.phone ||
-      !formData.childName ||
-      !formData.childAge
-    ) {
-      setFormError(
-        'Por favor, completa todos los datos obligatorios (Datos de familia y alumno).'
-      );
-      return;
+    if (!formData.parentName || !formData.email || !formData.phone) {
+      return setFormError('Por favor, completa los datos de contacto de la familia.');
     }
-
+    if (!formData.childName || !formData.childAge) {
+      return setFormError('Por favor, indica el nombre y año de nacimiento del alumno/a.');
+    }
     if (!formData.interestedGrade) {
-      setFormError('Por favor, selecciona el curso de interés.');
-      return;
+      return setFormError('Selecciona el curso de interés para continuar.');
     }
-    if (!formData.selectedDate) {
-      setFormError('Por favor, selecciona una fecha y hora para la visita.');
-      return;
+    if (!isBachillerato && !isWaitlistMode && !formData.selectedDate) {
+      return setFormError('Elige una fecha y horario disponible para tu visita.');
     }
     if (!formData.acceptPrivacy) {
-      setFormError('Debes aceptar la política de privacidad para continuar.');
-      return;
+      return setFormError('Debes aceptar la política de privacidad para confirmar.');
     }
+
+    const finalDate = isBachillerato
+      ? 'Visita Individual'
+      : isWaitlistMode
+      ? 'Lista de Aviso Prioritario'
+      : formData.selectedDate;
+    const finalTime = isBachillerato
+      ? 'A concertar'
+      : isWaitlistMode
+      ? 'Pendiente de fechas'
+      : formData.selectedTime;
+
+    const normalizedChild = formData.childName.trim().toLowerCase();
+    const combinedNotes = [
+      selectedTopics.length > 0 ? `Intereses: ${selectedTopics.join(', ')}` : '',
+      formData.notes.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
     setLoading(true);
     try {
-      await addDoc(
-        collection(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME),
-        { ...formData, createdAt: Timestamp.now(), status: 'confirmed' }
+      // Comprobación puntual de duplicado en Firestore por email (sin exponer otros registros)
+      const existingSnap = await getDocs(
+        query(getPublicDataRef(COLLECTION_NAME), where('email', '==', formData.email.trim()))
       );
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      setView('success');
-      setLoading(false);
+      const isDuplicate = existingSnap.docs.some((d) => {
+        const r = d.data();
+        return (
+          r.status !== 'cancelled' &&
+          (r.childName || '').trim().toLowerCase() === normalizedChild &&
+          r.selectedDate === finalDate
+        );
+      });
+      if (isDuplicate) {
+        setLoading(false);
+        return setFormError(
+          'Ya existe una inscripción activa con este correo para el mismo alumno/a. Puedes consultarla en "Mi Reserva".'
+        );
+      }
+
+      const bookingCode = generateBookingCode();
+      const gcalUrl = buildGoogleCalendarUrl(
+        {
+          ...formData,
+          selectedDate: finalDate,
+          selectedTime: finalTime,
+          isWaitlist: isWaitlistMode,
+        },
+        bookingCode
+      );
+      const emailPayload = {
+        bookingCode,
+        parentName: formData.parentName,
+        email: formData.email,
+        phone: formData.phone,
+        childName: formData.childName,
+        childAge: formData.childAge,
+        interestedGrade: formData.interestedGrade,
+        selectedDate: finalDate,
+        selectedTime: finalTime,
+        rawDate: isBachillerato || isWaitlistMode ? '' : formData.selectedSlotRawDate,
+        googleCalendarUrl: gcalUrl,
+        attendeesCount: Number(formData.attendeesCount),
+        comesWithChild: formData.comesWithChild,
+        notes: combinedNotes,
+        isReschedule: false,
+      };
+
+      const emailSent = await sendConfirmationEmail(emailPayload);
+
+      const dataToSave = {
+        ...formData,
+        notes: combinedNotes,
+        attendeesCount: Number(formData.attendeesCount),
+        selectedDate: finalDate,
+        selectedTime: finalTime,
+        bookingCode,
+        isWaitlist: isWaitlistMode,
+        emailSent,
+        checkedIn: false,
+        createdAt: Timestamp.now(),
+        status: isWaitlistMode ? 'waitlist' : 'confirmed',
+      };
+
+      await addDoc(getPublicDataRef(COLLECTION_NAME), dataToSave);
+      if (!isBachillerato && !isWaitlistMode) {
+        await adjustPublicOccupancy(`${finalDate}_${finalTime}`, 1);
+      }
+      setQrFailed(false);
+      setLastBooking({ bookingCode, emailSent, isWaitlist: isWaitlistMode });
+      showToast('¡Inscripción confirmada!', 'success');
     } catch (error) {
-      setFormError('Error al guardar.');
+      console.error(error);
+      setFormError('No se pudo guardar la reserva. Inténtalo de nuevo en unos segundos.');
+    } finally {
       setLoading(false);
     }
   };
 
-  const handleDelete = async (id) => {
+  const toggleCheckIn = async (regId, currentCheckedIn) => {
     try {
-      await deleteDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, id)
-      );
-    } catch (error) {
-      console.error('Error deleting:', error);
+      await updateDoc(getPublicDocRef(COLLECTION_NAME, regId), {
+        checkedIn: !currentCheckedIn,
+      });
+      showToast(!currentCheckedIn ? 'Asistencia confirmada en puerta' : 'Check-in desmarcado', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('No se pudo actualizar la asistencia', 'error');
     }
   };
+
+  const copyFilteredEmails = (onlyWaitlist = false) => {
+    const source = onlyWaitlist
+      ? registrations.filter((r) => r.isWaitlist && r.status !== 'cancelled')
+      : filteredRegistrations.filter((r) => r.status !== 'cancelled');
+    const emails = Array.from(new Set(source.map((r) => (r.email || '').trim()).filter(Boolean)));
+    if (emails.length === 0) {
+      showToast('No hay correos para copiar en esta selección', 'info');
+      return;
+    }
+    navigator.clipboard
+      ?.writeText(emails.join(', '))
+      .then(() =>
+        showToast(
+          `Copiados ${emails.length} correos (${onlyWaitlist ? 'Lista Prioritaria' : 'vista actual'})`,
+          'success'
+        )
+      )
+      .catch(() => showToast('No se pudo copiar al portapapeles', 'error'));
+  };
+
+  const handleDeleteClick = (id) => {
+    setSelectedDeleteId(id);
+    setDeletePassword('');
+    setShowDeleteModal(true);
+  };
+
+  // Recordatorios 24h anti-plantones (WhatsApp y Email en 1 clic desde Secretaría)
+  const sendWhatsAppReminder = async (reg) => {
+    const digits = String(reg.phone || '').replace(/\D/g, '');
+    if (!digits) {
+      showToast('Esta familia no indicó un teléfono válido', 'error');
+      return;
+    }
+    const cleanPhone = digits.length === 9 ? `34${digits}` : digits;
+    const msg = `¡Hola ${reg.parentName}! Te escribimos del Colegio San Buenaventura para recordaros con mucha ilusión vuestra visita de Puertas Abiertas con ${reg.childName} (${reg.interestedGrade}) el ${reg.selectedDate} a las ${reg.selectedTime}.\n\nDirección: C/ de El Greco 16, Madrid.\nCódigo de acceso: ${reg.bookingCode || '-'}\n\nSi os surgiera cualquier imprevisto, podéis avisarnos por aquí o cambiar de fecha en la web ("Mi Reserva"). ¡Os esperamos!`;
+    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+    try {
+      await updateDoc(getPublicDocRef(COLLECTION_NAME, reg.id), { reminderSent: true });
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const sendEmailReminder = async (reg) => {
+    if (!reg.email) return;
+    const subject = encodeURIComponent(
+      `Recordatorio de tu visita - Colegio San Buenaventura (${reg.selectedDate})`
+    );
+    const body = encodeURIComponent(
+      `Estimada familia ${reg.parentName},\n\nOs recordamos con mucha ilusión vuestra cita en las Jornadas de Puertas Abiertas del Colegio San Buenaventura para ${reg.childName} (${reg.interestedGrade}):\n\n- Día: ${reg.selectedDate}\n- Hora: ${reg.selectedTime}\n- Código de acceso: ${reg.bookingCode || '-'}\n- Dirección: C/ de El Greco 16, 28011 Madrid\n\nSi no pudierais asistir, podéis liberar o cambiar vuestra plaza desde el botón "Mi Reserva" de nuestra web.\n\n¡Un cordial saludo y hasta pronto!`
+    );
+    window.open(`mailto:${reg.email}?subject=${subject}&body=${body}`, '_self');
+    try {
+      await updateDoc(getPublicDocRef(COLLECTION_NAME, reg.id), { reminderSent: true });
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const confirmDelete = async () => {
+    const isValid = await verifyAdminKeyHash(deletePassword);
+    if (!isValid && (!auth.currentUser || auth.currentUser.isAnonymous)) {
+      showToast('Contraseña incorrecta', 'error');
+      return;
+    }
+    if (selectedDeleteId) {
+      try {
+        await deleteDoc(getPublicDocRef(COLLECTION_NAME, selectedDeleteId));
+        showToast('Registro eliminado correctamente', 'info');
+        setShowDeleteModal(false);
+        setDeletePassword('');
+        setSelectedDeleteId(null);
+      } catch (error) {
+        console.error('Error deleting:', error);
+        showToast('Error al eliminar el registro', 'error');
+      }
+    }
+  };
+
   const toggleSlotStatus = async (slotId, currentStatus) => {
     const newStatus = currentStatus === undefined ? false : !currentStatus;
-    await setDoc(
-      doc(
-        db,
-        'artifacts',
-        appId,
-        'public',
-        'data',
-        CONFIG_COLLECTION_NAME,
-        slotId
-      ),
-      { isOpen: newStatus }
-    );
-  };
-  const handleAdminLogin = (e) => {
-    e.preventDefault();
-    if (adminPassInput === ADMIN_PASSWORD) {
-      setView('admin');
-      setAdminPassInput('');
-    } else {
-      alert('Contraseña incorrecta');
+    try {
+      await setDoc(getPublicDocRef(CONFIG_COLLECTION_NAME, slotId), { isOpen: newStatus });
+      showToast(newStatus ? 'Fecha abierta al público' : 'Fecha cerrada temporalmente', 'success');
+    } catch (err) {
+      console.error(err);
     }
   };
+
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    try {
+      if (adminEmailInput.trim()) {
+        await signInWithEmailAndPassword(auth, adminEmailInput.trim(), adminPassInput);
+        setIsAdminSession(true);
+        setView('admin');
+        setAdminPassInput('');
+        showToast('Sesión iniciada con cuenta oficial del centro', 'success');
+        return;
+      }
+      const validHash = await verifyAdminKeyHash(adminPassInput);
+      if (validHash) {
+        setIsAdminSession(true);
+        setView('admin');
+        setAdminPassInput('');
+        showToast('Sesión de administrador iniciada', 'success');
+      } else {
+        showToast('Credenciales incorrectas', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('No se pudo iniciar sesión. Revisa el correo y la contraseña.', 'error');
+    }
+  };
+
+  const handleNewSlotDateChange = (val) => {
+    setNewSlotDate(val);
+    const autoLabel = formatDateToSpanishLabel(val);
+    if (autoLabel) setNewSlotLabel(autoLabel);
+  };
+
   const handleAddSlot = async (e) => {
     e.preventDefault();
-    if (!newSlotDate) return;
-    await addDoc(
-      collection(
-        db,
-        'artifacts',
-        appId,
-        'public',
-        'data',
-        SLOTS_COLLECTION_NAME
-      ),
-      {
+    if (!newSlotDate || !newSlotTime || !newSlotLabel) return;
+    try {
+      const parsedTimes = newSlotTime
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+      await addDoc(getPublicDataRef(SLOTS_COLLECTION_NAME), {
         date: newSlotDate,
-        times: [newSlotTime],
+        times: parsedTimes.length > 0 ? parsedTimes : [newSlotTime],
         label: newSlotLabel,
         group: newSlotGroup,
-      }
-    );
-    setNewSlotDate('');
-    alert('Fecha añadida');
-  };
-  const handleDeleteSlot = async (id) => {
-    await deleteDoc(
-      doc(db, 'artifacts', appId, 'public', 'data', SLOTS_COLLECTION_NAME, id)
-    );
-  };
-  const loadDefaultSlots = async () => {
-    if (window.confirm('Cargar defaults?')) {
-      const clean = DEFAULT_EI_EP_SLOTS.map(({ id, ...rest }) => rest);
-      for (const s of clean)
-        await addDoc(
-          collection(
-            db,
-            'artifacts',
-            appId,
-            'public',
-            'data',
-            SLOTS_COLLECTION_NAME
-          ),
-          s
-        );
+        capacity: Number(newSlotCapacity) || DEFAULT_MAX_CAPACITY,
+      });
+      setNewSlotDate('');
+      setNewSlotLabel('');
+      showToast('Fecha publicada correctamente', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Error al añadir la fecha', 'error');
     }
   };
+
+  const handleDeleteSlot = async (id) => {
+    if (!confirm('¿Eliminar esta fecha de Jornada de Puertas Abiertas?')) return;
+    try {
+      await deleteDoc(getPublicDocRef(SLOTS_COLLECTION_NAME, id));
+      showToast('Fecha eliminada', 'info');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    try {
+      await setDoc(getPublicDocRef(CONFIG_COLLECTION_NAME, SETTINGS_DOC_ID), settingsDraft);
+      showToast('Configuración guardada y aplicada en tiempo real', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Error al guardar la configuración', 'error');
+    }
+  };
+
+  const handleTestEmail = async () => {
+    if (settingsDraft.emailProvider === 'none') {
+      showToast('Selecciona un proveedor de correo primero', 'info');
+      return;
+    }
+    setTestingEmail(true);
+    try {
+      const testPayload = {
+        bookingCode: 'SBV-TEST1',
+        parentName: 'Familia de Prueba',
+        email: DEFAULT_CONTACT_EMAIL,
+        phone: '600000000',
+        childName: 'Alumno Prueba',
+        childAge: '2023',
+        interestedGrade: 'Infantil 3 años',
+        selectedDate: 'Martes de Prueba',
+        selectedTime: '09:10',
+        attendeesCount: 2,
+      };
+      if (settingsDraft.emailProvider === 'webhook' && settingsDraft.webhookUrl) {
+        await fetch(settingsDraft.webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(testPayload),
+        });
+        showToast(`Petición de prueba enviada a ${DEFAULT_CONTACT_EMAIL}`, 'success');
+      } else if (
+        settingsDraft.emailProvider === 'emailjs' &&
+        settingsDraft.emailjsServiceId &&
+        settingsDraft.emailjsTemplateId &&
+        settingsDraft.emailjsPublicKey
+      ) {
+        const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            service_id: settingsDraft.emailjsServiceId,
+            template_id: settingsDraft.emailjsTemplateId,
+            user_id: settingsDraft.emailjsPublicKey,
+            template_params: {
+              to_email: DEFAULT_CONTACT_EMAIL,
+              parent_name: testPayload.parentName,
+              child_name: testPayload.childName,
+              interested_grade: testPayload.interestedGrade,
+              visit_date: testPayload.selectedDate,
+              visit_time: testPayload.selectedTime,
+              attendees_count: testPayload.attendeesCount,
+              booking_code: testPayload.bookingCode,
+            },
+          }),
+        });
+        if (res.ok) {
+          showToast('EmailJS respondió OK. Revisa la bandeja de entrada.', 'success');
+        } else {
+          showToast('EmailJS devolvió un error. Revisa tus IDs.', 'error');
+        }
+      } else {
+        showToast('Completa los campos del proveedor seleccionado', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Error al probar el envío', 'error');
+    } finally {
+      setTestingEmail(false);
+    }
+  };
+
   const toggleFaq = (index) => setOpenFaq(openFaq === index ? null : index);
 
-  // FUNCIONALIDAD REAL DE EXPORTACIÓN A EXCEL/CSV
-  const exportToCSV = () => {
+  // Exporta un Libro Excel real (.xls SpreadsheetML) con UNA PESTAÑA POR CADA DÍA DE VISITA ordenada por horario
+  const exportExcelByDay = () => {
     if (registrations.length === 0) {
-      alert('No hay datos para exportar.');
+      showToast('No hay registros para generar el Excel por días', 'info');
       return;
     }
 
-    // Definir cabeceras compatibles con Excel
+    const escapeXml = (val) =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+
+    const sanitizeSheetName = (raw, used) => {
+      let base = (raw || 'Sin fecha').replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 28) || 'Día';
+      let candidate = base;
+      let idx = 2;
+      while (used.has(candidate.toLowerCase())) {
+        candidate = `${base.slice(0, 24)} (${idx++})`;
+      }
+      used.add(candidate.toLowerCase());
+      return candidate;
+    };
+
+    const activeRegs = registrations.filter((r) => r.status !== 'cancelled');
+    const grouped = {};
+    activeRegs.forEach((r) => {
+      const dayKey = r.selectedDate || 'Sin fecha asignada';
+      if (!grouped[dayKey]) grouped[dayKey] = [];
+      grouped[dayKey].push(r);
+    });
+
     const headers = [
-      'Fecha Visita',
-      'Hora Visita',
+      'Horario',
+      'Código',
+      'Familia (Tutor)',
+      '¿Viene con hijo/a?',
+      'Total Asistentes',
+      'Alumno/a',
+      'Año Nac.',
       'Curso Interés',
-      'Nombre Padre/Madre',
-      'Email',
       'Teléfono',
-      'Nombre Alumno',
-      'Año Nacimiento',
-      'Asistentes',
-      'Fecha Registro',
+      'Email',
+      'Check-in Puerta',
+      'Notas / Intereses',
     ];
 
-    // Convertir datos a filas CSV
-    const csvContent = [
-      headers.join(','),
-      ...registrations.map((reg) => {
-        const row = [
-          reg.selectedDate,
-          reg.selectedTime,
-          reg.interestedGrade,
-          reg.parentName,
-          reg.email,
-          reg.phone,
-          reg.childName,
-          reg.childAge,
-          reg.attendeesCount,
-          reg.createdAt ? new Date(reg.createdAt).toLocaleString() : '',
-        ];
-        // Escapar comillas y envolver en comillas para manejar comas en los datos
-        return row
-          .map((field) => `"${String(field || '').replace(/"/g, '""')}"`)
-          .join(',');
-      }),
-    ].join('\n');
+    const buildSheetXml = (sheetTitle, rows) => {
+      const sorted = [...rows].sort((a, b) =>
+        String(a.selectedTime || '').localeCompare(String(b.selectedTime || ''))
+      );
+      const headerXml = `<Row ss:StyleID="Header">${headers
+        .map((h) => `<Cell><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`)
+        .join('')}</Row>`;
 
-    // Crear Blob con BOM para que Excel reconozca caracteres especiales (tildes, ñ)
-    const blob = new Blob(['\uFEFF' + csvContent], {
-      type: 'text/csv;charset=utf-8;',
-    });
+      const rowsXml = sorted
+        .map((r) => {
+          const withChild =
+            r.comesWithChild || (Number(r.attendeesCount) >= 2 ? 'No especificado' : 'Solo adulto');
+          const cells = [
+            { t: 'String', v: r.selectedTime || '-' },
+            { t: 'String', v: r.bookingCode || '-' },
+            { t: 'String', v: r.parentName || '' },
+            { t: 'String', v: withChild },
+            { t: 'Number', v: Number(r.attendeesCount) || 1 },
+            { t: 'String', v: r.childName || '' },
+            { t: 'String', v: r.childAge || '' },
+            { t: 'String', v: r.interestedGrade || '' },
+            { t: 'String', v: r.phone || '' },
+            { t: 'String', v: r.email || '' },
+            { t: 'String', v: r.checkedIn ? 'Asistió' : 'Pendiente' },
+            { t: 'String', v: r.notes || '' },
+          ];
+          return `<Row>${cells
+            .map((c) => `<Cell><Data ss:Type="${c.t}">${escapeXml(c.v)}</Data></Cell>`)
+            .join('')}</Row>`;
+        })
+        .join('');
+
+      return `<Worksheet ss:Name="${escapeXml(sheetTitle)}"><Table>${headerXml}${rowsXml}</Table></Worksheet>`;
+    };
+
+    const usedNames = new Set();
+    const sheetsXml = [];
+
+    // 1. Pestaña Resumen General
+    sheetsXml.push(buildSheetXml(sanitizeSheetName('Todas las visitas', usedNames), activeRegs));
+
+    // 2. Una pestaña independiente por cada día de Puertas Abiertas
+    Object.keys(grouped)
+      .sort()
+      .forEach((dayLabel) => {
+        const tabName = sanitizeSheetName(dayLabel, usedNames);
+        sheetsXml.push(buildSheetXml(tabName, grouped[dayLabel]));
+      });
+
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Header">
+   <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+   <Interior ss:Color="#1E1B4B" ss:Pattern="Solid"/>
+  </Style>
+ </Styles>
+ ${sheetsXml.join('\n')}
+</Workbook>`;
+
+    const blob = new Blob([workbookXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', url);
+    link.href = url;
     link.setAttribute(
       'download',
-      `inscripciones_open_house_${new Date().toISOString().slice(0, 10)}.csv`
+      `Puertas_Abiertas_Por_Dias_${new Date().toISOString().slice(0, 10)}.xls`
     );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    showToast(
+      `Excel generado con ${Object.keys(grouped).length} pestañas por día`,
+      'success'
+    );
   };
 
-  const addToGoogleCalendar = () => {
-    const { selectedDate, selectedTime, childName } = formData;
-    const text = encodeURIComponent(
-      `Visita Colegio San Buenaventura - ${childName}`
-    );
-    const details = encodeURIComponent(
-      `Visita de puertas abiertas para ${childName}.`
-    );
-    const location = encodeURIComponent('Calle de El Greco 16, 28011 Madrid');
+  const exportToCSV = () => {
+    if (registrations.length === 0) {
+      showToast('No hay registros para exportar', 'info');
+      return;
+    }
+    const headers = [
+      'Código',
+      'Fecha Registro',
+      'Estado',
+      'Asistencia',
+      'Nombre Tutor',
+      'Email',
+      'Teléfono',
+      'Nombre Alumno',
+      'Año Nacimiento',
+      'Curso Interés',
+      'Fecha Visita',
+      'Hora Visita',
+      'Asistentes',
+      'Notas',
+    ];
+    const csvRows = [
+      headers.join(','),
+      ...registrations.map((row) => {
+        const fechaReg =
+          row.createdAt instanceof Date
+            ? row.createdAt.toLocaleString('es-ES')
+            : new Date(row.createdAt.seconds * 1000).toLocaleString('es-ES');
+        return [
+          `"${row.bookingCode || '-'}"`,
+          `"${fechaReg}"`,
+          `"${row.status || 'confirmed'}"`,
+          `"${row.checkedIn ? 'Asistió' : 'Pendiente'}"`,
+          `"${row.parentName || ''}"`,
+          `"${row.email || ''}"`,
+          `"${row.phone || ''}"`,
+          `"${row.childName || ''}"`,
+          `"${row.childAge || ''}"`,
+          `"${row.interestedGrade || ''}"`,
+          `"${row.selectedDate || ''}"`,
+          `"${row.selectedTime || ''}"`,
+          `"${row.attendeesCount || ''}"`,
+          `"${(row.notes || '').replace(/"/g, '""')}"`,
+        ].join(',');
+      }),
+    ];
+    const csvContent = csvRows.join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `inscripciones_JPA_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Archivo CSV descargado correctamente', 'success');
+  };
 
-    // Construcción simple de URL para Google Calendar
-    // NOTA: Para una implementación precisa se requiere parsear selectedDate (YYYY-MM-DD) y Time
-    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&details=${details}&location=${location}`;
+  const copyToClipboard = () => {
+    if (registrations.length === 0) {
+      showToast('No hay registros para copiar', 'info');
+      return;
+    }
+    const headers = [
+      'Código',
+      'Fecha Registro',
+      'Asistencia',
+      'Nombre Tutor',
+      'Email',
+      'Teléfono',
+      'Nombre Alumno',
+      'Año Nacimiento',
+      'Curso Interés',
+      'Fecha Visita',
+      'Hora Visita',
+      'Asistentes',
+    ];
+    const rows = registrations.map((row) => {
+      const fechaReg =
+        row.createdAt instanceof Date
+          ? row.createdAt.toLocaleString('es-ES')
+          : new Date(row.createdAt.seconds * 1000).toLocaleString('es-ES');
+      return [
+        row.bookingCode || '-',
+        fechaReg,
+        row.checkedIn ? 'Asistió' : 'Pendiente',
+        row.parentName,
+        row.email,
+        row.phone,
+        row.childName,
+        row.childAge,
+        row.interestedGrade,
+        row.selectedDate,
+        row.selectedTime,
+        row.attendeesCount,
+      ].join('\t');
+    });
+    const clipboardText = [headers.join('\t'), ...rows].join('\n');
+    navigator.clipboard
+      ?.writeText(clipboardText)
+      .then(() => showToast('¡Datos copiados! Pégalos en Excel o Google Sheets', 'success'))
+      .catch(() => showToast('Usa "Descargar CSV" si tu navegador bloquea el portapapeles.', 'info'));
+  };
+
+  const uniqueRegisteredDates = useMemo(() => {
+    return Array.from(new Set(registrations.map((r) => r.selectedDate).filter(Boolean)));
+  }, [registrations]);
+
+  const filteredRegistrations = useMemo(() => {
+    return registrations.filter((r) => {
+      const matchesSearch =
+        (r.parentName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (r.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (r.childName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (r.bookingCode || '').toLowerCase().includes(searchTerm.toLowerCase());
+      if (!matchesSearch) return false;
+      if (filterStage === 'WAITLIST' && !r.isWaitlist) return false;
+      if (filterStage === 'INDIVIDUAL' && r.selectedDate !== 'Visita Individual') return false;
+      if (filterDateLabel !== 'ALL' && r.selectedDate !== filterDateLabel) return false;
+      return true;
+    });
+  }, [registrations, searchTerm, filterStage, filterDateLabel]);
+
+  const totalAttendees = useMemo(
+    () =>
+      registrations
+        .filter((r) => r.status !== 'cancelled')
+        .reduce((acc, r) => acc + (Number(r.attendeesCount) || 1), 0),
+    [registrations]
+  );
+
+  const checkedInCount = useMemo(
+    () => registrations.filter((r) => r.checkedIn).length,
+    [registrations]
+  );
+
+  // Analítica por etapa para Admin
+  const stageBreakdown = useMemo(() => {
+    const counts = { Infantil: 0, Primaria: 0, ESO: 0, Bachillerato: 0 };
+    registrations.forEach((r) => {
+      const g = r.interestedGrade || '';
+      if (g.includes('Infantil')) counts.Infantil++;
+      else if (g.includes('Primaria')) counts.Primaria++;
+      else if (g.includes('ESO')) counts.ESO++;
+      else if (g.includes('Bachillerato')) counts.Bachillerato++;
+    });
+    return counts;
+  }, [registrations]);
+
+  const addToGoogleCalendar = (override) => {
+    const data = override || formData;
+    const code = override?.bookingCode || lastBooking?.bookingCode || '';
+    if (data.selectedDate === 'Visita Individual' || data.isWaitlist) {
+      showToast('Esta modalidad se agenda de forma personalizada.', 'info');
+      return;
+    }
+    const slot = displaySlots.find((s) => s.label === data.selectedDate);
+    let datesParam = '';
+    const rawDate = data.selectedSlotRawDate || slot?.date;
+    if (rawDate && data.selectedTime) {
+      try {
+        const startDate = new Date(`${rawDate}T${data.selectedTime}:00`);
+        const endDate = new Date(startDate.getTime() + 90 * 60 * 1000);
+        const formatGCal = (date) => date.toISOString().replace(/-|:|\.\d+/g, '');
+        datesParam = `&dates=${formatGCal(startDate)}/${formatGCal(endDate)}`;
+      } catch (e) {
+        console.error('Error parsing date', e);
+      }
+    }
+    const title = encodeURIComponent('Jornada Puertas Abiertas · Colegio San Buenaventura');
+    const details = encodeURIComponent(
+      `Reserva ${code}\nAlumno/a: ${data.childName} (${data.interestedGrade})\nAsistentes: ${data.attendeesCount}`
+    );
+    const location = encodeURIComponent(
+      'Colegio San Buenaventura, C/ de El Greco 16, 28011 Madrid'
+    );
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&location=${location}${datesParam}`;
     window.open(url, '_blank');
   };
 
-  const filteredRegistrations = useMemo(() => {
-    return registrations.filter(
-      (r) =>
-        r.parentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.childName.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [registrations, searchTerm]);
+  const downloadIcsFile = (override) => {
+    const data = override || formData;
+    const code = override?.bookingCode || lastBooking?.bookingCode || 'cita';
+    const slot = displaySlots.find((s) => s.label === data.selectedDate);
+    const rawDate = data.selectedSlotRawDate || slot?.date;
+    if (!rawDate || !data.selectedTime) {
+      showToast('No hay una fecha fija para exportar en calendario.', 'info');
+      return;
+    }
+    const start = new Date(`${rawDate}T${data.selectedTime}:00`);
+    const end = new Date(start.getTime() + 90 * 60 * 1000);
+    const fmt = (d) => d.toISOString().replace(/-|:|\.\d+/g, '');
 
-  if (!user && loading)
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Colegio San Buenaventura//Puertas Abiertas//ES',
+      'BEGIN:VEVENT',
+      `UID:${code}@sanbuenaventura.org`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(start)}`,
+      `DTEND:${fmt(end)}`,
+      'SUMMARY:Jornada Puertas Abiertas - Colegio San Buenaventura',
+      `DESCRIPTION:Reserva ${code} · Alumno/a: ${data.childName} (${data.interestedGrade})`,
+      'LOCATION:Colegio San Buenaventura\\, C/ de El Greco 16\\, 28011 Madrid',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `visita-san-buenaventura-${code}.ics`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Evento de calendario (.ics) descargado', 'success');
+  };
+
+  const shareViaWhatsApp = () => {
+    const text = `¡Ya tenemos reserva para las Puertas Abiertas del Colegio San Buenaventura!\nCódigo: ${lastBooking?.bookingCode || ''}\nAlumno/a: ${formData.childName} (${formData.interestedGrade})\nFecha: ${isBachillerato ? 'Visita Individual' : lastBooking?.isWaitlist ? 'Lista Prioritaria' : formData.selectedDate} · ${isBachillerato ? 'A concertar' : lastBooking?.isWaitlist ? 'Pendiente' : formData.selectedTime}\nDirección: C/ de El Greco 16, 28011 Madrid`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  };
+
+  const copySummaryText = () => {
+    const summary = `Resguardo de Reserva - Colegio San Buenaventura\nCódigo: ${lastBooking?.bookingCode || ''}\nFamilia: ${formData.parentName}\nAlumno/a: ${formData.childName} (${formData.interestedGrade})\nFecha: ${formData.selectedDate} · ${formData.selectedTime}\nAsistentes: ${formData.attendeesCount}\nDirección: C/ de El Greco 16, 28011 Madrid`;
+    navigator.clipboard
+      ?.writeText(summary)
+      .then(() => showToast('Resumen copiado al portapapeles', 'success'))
+      .catch(() => showToast('No se pudo copiar automáticamente', 'error'));
+  };
+
+  const activeStage = EDUCATIONAL_STAGES[activeStageIdx];
+  const ActiveStageIcon = activeStage.icon;
+  const activeDay = DAY_IN_LIFE_DATA[activeDayIdx];
+  const activeHeroSpot = HERO_SPOTLIGHTS[heroSpotIdx];
+  const HeroSpotIcon = activeHeroSpot.icon;
+
+  if (!user && loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-indigo-800 text-lg font-medium">
-        Cargando...
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-amber-400 flex items-center justify-center animate-pulse shadow-xl">
+          <School className="text-indigo-950" size={24} />
+        </div>
+        <p className="text-white font-semibold text-sm tracking-wide">
+          Preparando Colegio San Buenaventura...
+        </p>
       </div>
     );
+  }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 selection:bg-indigo-100 selection:text-indigo-800">
-      {/* Botón Flotante */}
-      {view === 'landing' && (
-        <div className="fixed bottom-0 left-0 right-0 z-[60] bg-white border-t border-slate-200 p-3 md:bg-transparent md:border-none md:p-0 md:bottom-8 md:right-8 md:left-auto md:w-auto">
-          <button
-            type="button"
-            onClick={() => setView('form')}
-            className="w-full md:w-auto group bg-gradient-to-r from-indigo-700 to-blue-600 text-white py-4 md:px-7 rounded-xl md:rounded-full font-bold shadow-lg md:shadow-[0_8px_30px_rgb(0,0,0,0.2)] hover:scale-105 hover:shadow-[0_8px_35px_rgb(0,0,0,0.3)] transition-all duration-300 flex items-center justify-center gap-3 border-[3px] border-white/20 backdrop-blur-sm md:animate-bounce-slow"
-            style={{ animationDelay: '0.5s' }}
+    <div className="min-h-screen bg-[#f8f7f4] font-sans text-slate-800 selection:bg-amber-200/70 selection:text-indigo-950 flex flex-col">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+        .font-serif-display { font-family: 'Fraunces', Georgia, serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fade-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes slow-zoom { from { transform: scale(1.02); } to { transform: scale(1.1); } }
+        .animate-slow-zoom { animation: slow-zoom 14s ease-in-out infinite alternate; }
+        @media print {
+          .no-print { display: none !important; }
+          .print-only-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+        }
+      `}</style>
+
+      {/* Barra de progreso de lectura superior (GPU scaleX, sin re-renders en scroll) */}
+      <div
+        ref={progressBarRef}
+        className="fixed top-0 left-0 w-full h-[3px] bg-gradient-to-r from-amber-400 via-orange-500 to-indigo-600 z-[100] origin-left will-change-transform no-print"
+        style={{ transform: 'scaleX(0)' }}
+      />
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      <DeleteConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={confirmDelete}
+        password={deletePassword}
+        setPassword={setDeletePassword}
+      />
+
+      {/* MODAL PORTAL "MI RESERVA" PARA FAMILIAS */}
+      {showLookupModal && (
+        <div
+          className="fixed inset-0 z-[240] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in no-print"
+          onClick={() => setShowLookupModal(false)}
+        >
+          <div
+            className="bg-white rounded-[2rem] max-w-md w-full p-7 sm:p-8 shadow-2xl border border-slate-100"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Calendar size={22} className="group-hover:animate-pulse" />
-            <span className="text-lg tracking-wide">Reservar Visita</span>
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-indigo-950 text-amber-400 flex items-center justify-center">
+                  <Ticket size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-950 leading-tight">Mi Reserva</h3>
+                  <p className="text-xs text-slate-500">Recupera tu pase QR o gestiona tu cita</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowLookupModal(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleLookupBooking} className="flex gap-2 mb-5">
+              <input
+                type="text"
+                value={lookupQuery}
+                onChange={(e) => setLookupQuery(e.target.value)}
+                placeholder="Código (SBV-...) o tu email"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="bg-indigo-950 hover:bg-indigo-900 text-white px-4 py-3 rounded-xl font-bold text-sm"
+              >
+                Buscar
+              </button>
+            </form>
+
+            {lookupSearched && !lookupResult && (
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-600">
+                No hemos encontrado ninguna inscripción con ese código o email.
+              </div>
+            )}
+
+            {lookupResult && (
+              <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-extrabold bg-indigo-950 text-amber-300 px-3 py-1 rounded-full">
+                    {lookupResult.bookingCode || 'SIN CÓDIGO'}
+                  </span>
+                  <span
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                      lookupResult.status === 'cancelled'
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {lookupResult.status === 'cancelled' ? 'Anulada' : 'Activa'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=96x96&data=${encodeURIComponent(
+                      `SBV|${lookupResult.bookingCode || lookupResult.id}|${lookupResult.parentName}|${lookupResult.selectedDate}`
+                    )}`}
+                    alt="QR"
+                    className="w-20 h-20 rounded-xl border border-slate-200 bg-white p-1 shrink-0"
+                  />
+                  <div className="text-xs space-y-1">
+                    <div className="font-extrabold text-slate-900 text-sm">{lookupResult.parentName}</div>
+                    <div className="text-slate-600">
+                      Alumno/a: <strong>{lookupResult.childName}</strong> ({lookupResult.interestedGrade})
+                    </div>
+                    <div className="text-indigo-800 font-bold">
+                      {lookupResult.selectedDate} · {lookupResult.selectedTime}
+                    </div>
+                    <div className="text-slate-500">Asistentes: {lookupResult.attendeesCount || 1}</div>
+                  </div>
+                </div>
+
+                {lookupResult.status !== 'cancelled' && (
+                  <div className="space-y-3 pt-2 border-t border-slate-200">
+                    {lookupResult.selectedDate !== 'Visita Individual' && !lookupResult.isWaitlist && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => addToGoogleCalendar(lookupResult)}
+                          className="py-2.5 bg-indigo-950 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-indigo-900"
+                        >
+                          <CalendarPlus size={14} /> Google Calendar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadIcsFile(lookupResult)}
+                          className="py-2.5 bg-indigo-50 text-indigo-950 border border-indigo-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-indigo-100"
+                        >
+                          <CalendarCheck size={14} /> iPhone / Outlook
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {!(lookupResult.interestedGrade || '').includes('Bachillerato') && (
+                        <button
+                          type="button"
+                          onClick={() => setRescheduleMode((v) => !v)}
+                          className="py-2.5 bg-amber-100 text-amber-950 border border-amber-200 rounded-xl text-xs font-bold hover:bg-amber-200 flex items-center justify-center gap-1.5"
+                        >
+                          <RefreshCw size={13} /> {rescheduleMode ? 'Cerrar fechas' : 'Cambiar de fecha'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleCancelFromLookup(lookupResult.id)}
+                        className={`py-2.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold hover:bg-rose-100 ${
+                          (lookupResult.interestedGrade || '').includes('Bachillerato') ? 'col-span-2' : ''
+                        }`}
+                      >
+                        Anular plaza
+                      </button>
+                    </div>
+
+                    {rescheduleMode && (
+                      <div className="bg-white rounded-xl p-3.5 border border-indigo-100 space-y-2.5 max-h-52 overflow-y-auto">
+                        <p className="text-[11px] font-bold text-slate-600">
+                          Elige un nuevo turno disponible:
+                        </p>
+                        {(() => {
+                          const isLookupESO = ['1º ESO', '2º ESO', '3º ESO', '4º ESO'].includes(
+                            lookupResult.interestedGrade || ''
+                          );
+                          const stageSlots = (isLookupESO ? slotsESO : slotsEI_EP).filter(
+                            (s) => slotStatus[s.id] !== false
+                          );
+                          const openOptions = stageSlots.flatMap((slot) => {
+                            const maxCap = slot.capacity || DEFAULT_MAX_CAPACITY;
+                            return slot.times
+                              .filter((t) => {
+                                const used = slotOccupancy[`${slot.label}_${t}`] || 0;
+                                const isCurrent =
+                                  lookupResult.selectedDate === slot.label &&
+                                  lookupResult.selectedTime === t;
+                                return used < maxCap && !isCurrent;
+                              })
+                              .map((time) => ({ slot, time }));
+                          });
+
+                          if (openOptions.length === 0) {
+                            return (
+                              <p className="text-xs text-slate-500 italic">
+                                No hay otros turnos con plazas libres en este momento.
+                              </p>
+                            );
+                          }
+
+                          return openOptions.map(({ slot, time }) => (
+                            <button
+                              key={`${slot.id}_${time}`}
+                              type="button"
+                              disabled={rescheduleSaving}
+                              onClick={() => handleRescheduleFromLookup(slot, time)}
+                              className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-800 transition-colors disabled:opacity-50"
+                            >
+                              <span>{slot.label}</span>
+                              <span className="text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-100">
+                                {time}
+                              </span>
+                            </button>
+                          ));
+                        })()}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Lightbox Modal para Instalaciones */}
+      {lightboxIndex !== null && (
+        <div
+          className="fixed inset-0 z-[250] bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in no-print"
+          onClick={() => setLightboxIndex(null)}
+        >
+          <button
+            onClick={() => setLightboxIndex(null)}
+            className="absolute top-6 right-6 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+          >
+            <X size={22} />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIndex(
+                (lightboxIndex - 1 + FACILITIES_IMAGES.length) % FACILITIES_IMAGES.length
+              );
+            }}
+            className="absolute left-4 md:left-8 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+          >
+            <ChevronLeft size={24} />
+          </button>
+          <div
+            className="max-w-4xl w-full bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border border-white/10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={FACILITIES_IMAGES[lightboxIndex].img}
+              alt={FACILITIES_IMAGES[lightboxIndex].title}
+              className="w-full max-h-[70vh] object-cover"
+            />
+            <div className="p-6 flex items-center justify-between text-white">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
+                  {FACILITIES_IMAGES[lightboxIndex].cat}
+                </span>
+                <h4 className="text-xl font-bold">{FACILITIES_IMAGES[lightboxIndex].title}</h4>
+                <p className="text-slate-300 text-sm mt-0.5">
+                  {FACILITIES_IMAGES[lightboxIndex].subtitle}
+                </p>
+              </div>
+              <span className="text-xs font-bold text-amber-400 bg-amber-400/10 px-3 py-1.5 rounded-full">
+                {lightboxIndex + 1} / {FACILITIES_IMAGES.length}
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIndex((lightboxIndex + 1) % FACILITIES_IMAGES.length);
+            }}
+            className="absolute right-4 md:right-8 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+          >
+            <ChevronRight size={24} />
           </button>
         </div>
       )}
 
-      {/* Header Info Banner */}
-      <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-4 py-3 text-center text-sm font-bold shadow-md relative z-50 flex justify-center items-center gap-2 tracking-wide">
-        <Info size={18} className="text-white/90" />
-        <span className="drop-shadow-sm">
-          Plazo Oficial de Admisión 25-26:{' '}
-          <span className="bg-white/20 px-2 py-0.5 rounded-md ml-1">
-            Del 11 al 25 de Marzo
-          </span>
-        </span>
-      </div>
-
-      {/* Navigation */}
+      {/* Header */}
       <header
-        className={`sticky top-0 left-0 w-full z-40 transition-all duration-500 ease-in-out ${
+        className={`sticky top-0 left-0 w-full z-40 transition-colors duration-200 no-print ${
           scrolled
-            ? 'bg-white/90 backdrop-blur-xl shadow-lg py-3 border-b border-indigo-100/50'
-            : 'bg-white/40 backdrop-blur-sm py-5 border-b border-transparent'
+            ? 'bg-white shadow-md shadow-slate-900/5 py-3 border-b border-slate-200/80 text-slate-900'
+            : 'bg-slate-950/95 py-3.5 border-b border-white/10 text-white'
         }`}
       >
-        <div className="absolute top-0 left-0 h-[3px] bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-150 z-50"></div>
-        <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 flex justify-between items-center gap-3">
           <div
-            className="flex items-center gap-4 cursor-pointer group"
+            className="flex items-center gap-3 cursor-pointer group"
             onClick={() => setView('landing')}
           >
-            <img
-              src={LOGO_URL}
-              alt="Logo Colegio"
-              className={`transition-all duration-500 ${
-                scrolled ? 'h-10 w-auto' : 'h-14 w-auto'
-              } drop-shadow-sm`}
-            />
+            <div className={`p-1.5 rounded-xl transition-colors ${scrolled ? 'bg-slate-100' : 'bg-white'}`}>
+              <img
+                src={LOGO_URL}
+                alt="Logo Colegio San Buenaventura"
+                className="h-9 w-auto"
+              />
+            </div>
             <div>
-              <h1
-                className={`font-bold text-slate-900 leading-none tracking-tight group-hover:text-indigo-800 transition-colors duration-300 ${
-                  scrolled ? 'text-lg' : 'text-xl md:text-2xl'
-                }`}
-              >
+              <h1 className="font-extrabold leading-none tracking-tight text-sm sm:text-lg">
                 Colegio San Buenaventura
               </h1>
-              <p className="text-[10px] md:text-xs text-indigo-700 font-bold uppercase tracking-[0.2em] mt-1 opacity-80">
-                Orden de los Franciscanos Menores Conventuales
+              <p
+                className={`text-[10px] font-bold uppercase tracking-[0.2em] mt-1 ${
+                  scrolled ? 'text-amber-700' : 'text-amber-300'
+                }`}
+              >
+                Franciscanos Menores · Madrid
               </p>
             </div>
           </div>
-          {view !== 'admin' && view !== 'adminLogin' && (
-            <button
-              type="button"
-              onClick={() => setView('adminLogin')}
-              className={`text-xs font-bold transition-all duration-300 uppercase tracking-widest px-5 py-2 rounded-full border ${
-                scrolled
-                  ? 'text-indigo-700 bg-indigo-50 border-indigo-100 hover:bg-indigo-100'
-                  : 'text-slate-700 bg-white/80 border-slate-200 hover:border-indigo-400 hover:text-indigo-700 shadow-sm'
+
+          {view === 'landing' && (
+            <nav
+              className={`hidden xl:flex items-center gap-6 text-sm font-semibold ${
+                scrolled ? 'text-slate-600' : 'text-slate-200'
               }`}
             >
-              Acceso Centro
-            </button>
+              <button onClick={() => scrollToSection('dia-en-el-cole')} className="hover:text-amber-500 transition-colors">
+                Un Día Aquí
+              </button>
+              <button onClick={() => scrollToSection('experiencia')} className="hover:text-amber-500 transition-colors">
+                Campus
+              </button>
+              <button onClick={() => scrollToSection('etapas')} className="hover:text-amber-500 transition-colors">
+                Etapas
+              </button>
+              <button onClick={() => scrollToSection('inscripcion')} className="hover:text-amber-500 transition-colors">
+                Inscripción
+              </button>
+              <button onClick={() => scrollToSection('faq')} className="hover:text-amber-500 transition-colors">
+                Dudas
+              </button>
+            </nav>
           )}
-          {view === 'admin' && (
-            <button
-              type="button"
-              onClick={() => setView('landing')}
-              className="text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-5 py-2 rounded-full border border-indigo-100 transition-colors"
-            >
-              Ver Web Pública
-            </button>
-          )}
+
+          <div className="flex items-center gap-2">
+            {view === 'landing' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLookupQuery('');
+                    setLookupResult(null);
+                    setLookupSearched(false);
+                    setShowLookupModal(true);
+                  }}
+                  className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-full border transition-all ${
+                    scrolled
+                      ? 'text-indigo-950 bg-indigo-50 border-indigo-200 hover:bg-indigo-100'
+                      : 'text-white bg-white/10 border-white/15 hover:bg-white/20'
+                  }`}
+                >
+                  <Ticket size={14} /> Mi Reserva
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToBookingWithGrade()}
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-indigo-950 px-4 py-2.5 rounded-full transition-all shadow-md"
+                >
+                  {displaySlots.length > 0 ? 'Ven a conocernos' : 'Quiero conoceros'} <ArrowUpRight size={14} />
+                </button>
+              </>
+            )}
+            {view !== 'admin' && view !== 'adminLogin' && (
+              <button
+                type="button"
+                onClick={() => setView('adminLogin')}
+                className={`text-xs font-bold transition-all duration-200 uppercase tracking-wider px-3.5 py-2.5 rounded-full border ${
+                  scrolled
+                    ? 'text-slate-600 bg-white border-slate-200 hover:border-indigo-300 hover:text-indigo-900'
+                    : 'text-slate-200 bg-white/10 border-white/15 hover:bg-white/20'
+                }`}
+              >
+                Centro
+              </button>
+            )}
+            {view === 'admin' && (
+              <button
+                type="button"
+                onClick={() => setView('landing')}
+                className="text-xs font-bold text-indigo-950 bg-amber-400 hover:bg-amber-300 px-4 py-2.5 rounded-full transition-colors flex items-center gap-1.5"
+              >
+                <Eye size={14} /> Ver Web Pública
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* VISTAS */}
+      {/* ==================== LANDING ==================== */}
       {view === 'landing' && (
         <>
-          {/* Hero Section */}
-          <main className="relative overflow-hidden pt-12 pb-24 md:pt-20 md:pb-32">
-            <div className="absolute top-0 left-0 w-full h-full -z-10 overflow-hidden pointer-events-none">
-              <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-indigo-200/30 rounded-full blur-[100px] animate-pulse"></div>
-              <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[60%] bg-blue-200/20 rounded-full blur-[120px]"></div>
-            </div>
-            <div className="max-w-5xl mx-auto px-6 text-center relative z-10">
-              <CountdownTimer targetDate="2026-03-11T09:00:00" />
-              <div className="max-w-4xl mx-auto mb-10 bg-white/60 backdrop-blur-md rounded-2xl p-6 border border-white shadow-xl animate-fade-in-up">
-                <div className="flex flex-col md:flex-row gap-6 items-start">
-                  <div className="flex-1 w-full">
-                    <h3 className="text-left text-slate-900 font-bold text-lg mb-3 flex items-center gap-2">
-                      <Calendar className="w-5 h-5 text-indigo-600" /> Próximas
-                      Fechas (EI / EP)
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-left">
-                      {slotsEI_EP.length > 0 ? (
-                        slotsEI_EP.map((slot) => (
-                          <div
-                            key={slot.id}
-                            className="flex justify-between items-center text-sm border-b border-indigo-100 last:border-0 sm:last:border-b py-1"
-                          >
-                            <span className="text-slate-700">{slot.label}</span>
-                            <span className="font-bold text-indigo-700">
-                              {slot.times.join(', ')}
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-sm italic text-slate-500">
-                          Cargando fechas...
-                        </p>
-                      )}
+          {/* HERO EDITORIAL INMERSIVO */}
+          <section className="relative bg-slate-950 text-white overflow-hidden">
+            <div
+              className="absolute inset-0 bg-cover bg-center opacity-25 transition-opacity duration-700"
+              style={{ backgroundImage: `url(${activeHeroSpot.img})` }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-indigo-950/75" />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/40" />
+
+            <div className="max-w-7xl mx-auto px-5 sm:px-6 py-14 sm:py-20 lg:py-24 relative z-10">
+              <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <div className="lg:col-span-7 space-y-6">
+                  <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-amber-300">
+                    <Sparkles size={13} />
+                    <span>{siteSettings.bannerText}</span>
+                    {siteSettings.bannerHighlight && (
+                      <span className="bg-amber-400 text-indigo-950 px-2.5 py-0.5 rounded-full font-extrabold text-[10px]">
+                        {siteSettings.bannerHighlight}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.06]">
+                    El colegio donde{' '}
+                    <span className="font-serif-display italic font-semibold text-amber-300">
+                      descubren quiénes quieren ser
+                    </span>
+                  </h2>
+
+                  <p className="text-slate-300 text-base sm:text-lg max-w-xl leading-relaxed">
+                    Desde los 3 años hasta la Universidad. Un colegio cercano en Latina donde{' '}
+                    <strong className="text-white">aprenden creando, nadan en nuestra piscina cubierta, crecen en inglés</strong> y cada alumno es conocido por su nombre.
+                  </p>
+
+                  <CountdownTimer
+                    targetDate={siteSettings.countdownDate}
+                    title={siteSettings.countdownTitle}
+                  />
+
+                  <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => goToBookingWithGrade()}
+                      className="bg-amber-400 hover:bg-amber-300 text-indigo-950 px-7 py-4 rounded-2xl font-extrabold text-base shadow-2xl shadow-amber-400/20 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                    >
+                      {displaySlots.length > 0
+                        ? 'Abre la puerta a su futuro'
+                        : 'Quiero venir a conoceros'}
+                      <ChevronRight size={19} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('dia-en-el-cole')}
+                      className="bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/20 text-white px-7 py-4 rounded-2xl font-bold text-base transition-all flex items-center justify-center gap-2"
+                    >
+                      <Compass size={18} className="text-amber-300" /> Vivir un día en el colegio
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-4 pt-6 border-t border-white/10 max-w-xl">
+                    <div>
+                      <div className="text-xl sm:text-2xl font-extrabold text-amber-300">Desde 1966</div>
+                      <div className="text-[11px] text-slate-400">Tradición y arraigo en Madrid</div>
+                    </div>
+                    <div>
+                      <div className="text-xl sm:text-2xl font-extrabold text-white">De 3 a 18 años</div>
+                      <div className="text-[11px] text-slate-400">Infantil a 4 Bachilleratos</div>
+                    </div>
+                    <div>
+                      <div className="text-xl sm:text-2xl font-extrabold text-white">Espíritu de familia</div>
+                      <div className="text-[11px] text-slate-400">Acompañamiento cercano</div>
                     </div>
                   </div>
-                  <div className="w-full md:w-auto border-t md:border-t-0 md:border-l border-indigo-100 pt-4 md:pt-0 md:pl-6 flex flex-col justify-start">
-                    <h4 className="text-left text-slate-900 font-bold text-sm mb-2 flex items-center gap-2">
-                      Secundaria y Bach.
-                    </h4>
-                    {slotsESO_BTO.length > 0 ? (
-                      <div className="space-y-1">
-                        {slotsESO_BTO.map((s) => (
-                          <div key={s.id} className="text-xs text-slate-600">
-                            {s.label} - <b>{s.times[0]}</b>
-                          </div>
-                        ))}
+                </div>
+
+                {/* Tarjeta Interactiva "Vistazo al Campus" */}
+                <div className="lg:col-span-5">
+                  <div className="bg-white/10 backdrop-blur-xl rounded-[2rem] p-3 border border-white/20 shadow-2xl">
+                    <div className="relative h-72 sm:h-80 rounded-[1.5rem] overflow-hidden">
+                      <img
+                        src={activeHeroSpot.img}
+                        alt={activeHeroSpot.title}
+                        className="w-full h-full object-cover transition-all duration-700"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
+                      <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-[11px] font-bold text-amber-300 border border-white/15">
+                        <HeroSpotIcon size={13} />
+                        {activeHeroSpot.tag}
                       </div>
-                    ) : (
-                      <p className="text-xs text-slate-500 italic bg-slate-100 p-2 rounded">
-                        Próximamente nuevas fechas
-                      </p>
-                    )}
+                      <div className="absolute bottom-5 left-5 right-5">
+                        <h3 className="text-xl font-extrabold text-white leading-snug">
+                          {activeHeroSpot.title}
+                        </h3>
+                        <p className="text-xs text-slate-200 mt-1 leading-relaxed">
+                          {activeHeroSpot.desc}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2 mt-3">
+                      {HERO_SPOTLIGHTS.map((spot, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setHeroSpotIdx(idx)}
+                          className={`rounded-xl p-2 text-center transition-all border ${
+                            heroSpotIdx === idx
+                              ? 'bg-amber-400 text-indigo-950 border-amber-300 font-extrabold'
+                              : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 font-semibold'
+                          }`}
+                        >
+                          <div className="text-[10px] truncate">{spot.tag.split(' ')[0]}</div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
-              <h2 className="text-5xl md:text-7xl font-extrabold text-slate-900 mb-8 tracking-tight leading-[1.1]">
-                Innovación, Valores y<br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 via-blue-600 to-indigo-500 drop-shadow-sm">
-                  Excelencia Educativa
-                </span>
-              </h2>
-              <div className="flex flex-col sm:flex-row justify-center gap-4 mt-8">
-                <button
-                  type="button"
-                  onClick={() => setView('form')}
-                  className="group bg-slate-900 text-white px-8 py-4 rounded-2xl font-bold text-lg shadow-2xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-1 transition-all duration-300 flex items-center justify-center gap-3 relative overflow-hidden"
-                >
-                  <span className="relative z-10 flex items-center gap-2">
-                    Reservar Mi Visita <ChevronRight size={20} />
+            </div>
+          </section>
+
+          {/* BLOQUE NUEVO: SIMULADOR "UN DÍA EN SAN BUENAVENTURA" (Swipe en móvil) */}
+          <section id="dia-en-el-cole" className="py-12 sm:py-20 bg-white border-b border-slate-200/60">
+            <div className="max-w-7xl mx-auto px-5 sm:px-6">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 sm:mb-10">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-600">
+                    Experiencia Interactiva
                   </span>
-                  <div className="absolute inset-0 h-full w-full bg-gradient-to-r from-indigo-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
-                </button>
+                  <h3 className="text-2xl sm:text-4xl font-extrabold text-slate-950 mt-1.5">
+                    Así sería un día de tu hijo/a aquí
+                  </h3>
+                  <p className="text-slate-500 text-xs sm:text-base mt-1.5 max-w-xl">
+                    Elige su edad para descubrir cómo combinamos aprendizaje, deporte, idiomas y cuidado hora a hora.
+                  </p>
+                </div>
+
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                  {DAY_IN_LIFE_DATA.map((d, idx) => (
+                    <button
+                      key={d.id}
+                      onClick={() => setActiveDayIdx(idx)}
+                      className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all shrink-0 ${
+                        activeDayIdx === idx
+                          ? 'bg-indigo-950 text-white shadow-lg'
+                          : 'bg-[#f8f7f4] text-slate-600 border border-slate-200 hover:border-indigo-300'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-[#f8f7f4] rounded-[2rem] p-5 sm:p-8 border border-slate-200/80">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-5 border-b border-slate-200/80">
+                  <div>
+                    <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full">
+                      {activeDay.birthHint}
+                    </span>
+                    <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mt-2">
+                      {activeDay.tagline}
+                    </h4>
+                  </div>
+                  <button
+                    onClick={() => goToBookingWithGrade(activeDay.recommendedGrade)}
+                    className="inline-flex items-center gap-2 bg-indigo-950 hover:bg-indigo-900 text-white text-xs sm:text-sm font-bold px-5 py-3 rounded-xl transition-colors self-start sm:self-auto shadow-md"
+                  >
+                    Reservar visita para {activeDay.label.split(' ')[0]} <ArrowUpRight size={15} />
+                  </button>
+                </div>
+
+                <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 no-scrollbar sm:grid sm:grid-cols-2 lg:grid-cols-5 sm:gap-4 sm:overflow-visible">
+                  {activeDay.timeline.map((step, i) => (
+                    <div
+                      key={i}
+                      className="min-w-[230px] sm:min-w-0 snap-start shrink-0 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-sm flex flex-col justify-between hover:border-indigo-300 transition-colors"
+                    >
+                      <div>
+                        <span className="inline-block text-xs font-extrabold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg mb-2.5">
+                          {step.hour}
+                        </span>
+                        <h5 className="font-extrabold text-slate-900 text-sm mb-1.5">
+                          {step.title}
+                        </h5>
+                        <p className="text-xs text-slate-600 leading-relaxed">{step.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-400 font-semibold mt-2 sm:hidden text-right">
+                  Desliza para ver el horario →
+                </p>
               </div>
             </div>
-          </main>
+          </section>
 
-          {/* Agenda */}
-          <div className="max-w-4xl mx-auto px-6 mb-24 mt-10">
-            <div className="text-center mb-16">
-              <h3 className="text-3xl font-extrabold text-slate-900">
-                Agenda de la Jornada
-              </h3>
+          {/* BLOQUE 1: REVISTA + GALERÍA FILTRABLE (Compacto táctil en móvil) */}
+          <section id="experiencia" className="py-12 sm:py-24 bg-[#f8f7f4]">
+            <div className="max-w-7xl mx-auto px-5 sm:px-6">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-12">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-600">
+                    Un vistazo por dentro
+                  </span>
+                  <h3 className="text-2xl sm:text-5xl font-extrabold text-slate-950 mt-1.5 tracking-tight">
+                    Lo que hace único a nuestro colegio
+                  </h3>
+                </div>
+                <p className="text-slate-600 max-w-md text-xs sm:text-base leading-relaxed">
+                  No es solo lo que enseñamos, sino <strong>cómo lo viven</strong> cada día en aulas, laboratorios y patios.
+                </p>
+              </div>
+
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 no-scrollbar lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible mb-8 sm:mb-12">
+                <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
+                  <div className="relative h-48 sm:h-56 overflow-hidden">
+                    <img
+                      src="https://i.ibb.co/nqLPjHjg/1706700906038.jpg"
+                      alt="Aprender haciendo"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-4 left-4 bg-indigo-950/90 text-amber-300 text-[11px] font-extrabold px-3 py-1 rounded-full">
+                      01 · Innovación Real
+                    </span>
+                  </div>
+                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-2">
+                        Aprender haciendo desde Primaria hasta Bachillerato
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                        Proyectos anuales (El Huerto, El Acuario, El Señor de los Anillos), <strong>Ajedrez Educativo</strong>, sensores digitales en ciencias y nuestro propio <strong>plató de Radio y TV</strong>.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
+                      {['ABP', 'Ajedrez', 'Chromebooks', 'Radio & TV'].map((tag) => (
+                        <span key={tag} className="text-[11px] font-bold bg-indigo-50 text-indigo-800 px-2.5 py-1 rounded-lg">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
+                  <div className="relative h-48 sm:h-56 overflow-hidden">
+                    <img
+                      src="https://i.ibb.co/prLwgXph/20251220-Instalaciones-colegio-San-Buenaventura-0272.jpg"
+                      alt="Bienestar y cuidado"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-4 left-4 bg-emerald-900/90 text-emerald-100 text-[11px] font-extrabold px-3 py-1 rounded-full">
+                      02 · Cuidado y Deporte
+                    </span>
+                  </div>
+                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-2">
+                        Piscina cubierta, cocina propia y cercanía diaria
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                        Natación integrada en horario lectivo, menús cocinados cada día en el centro, servicio de Madrugadores y un <strong>Departamento de Orientación</strong> que acompaña a cada familia.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
+                      {['Piscina', 'Cocina Propia', 'Madrugadores', 'Orientación'].map((tag) => (
+                        <span key={tag} className="text-[11px] font-bold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
+                  <div className="relative h-48 sm:h-56 overflow-hidden">
+                    <img
+                      src={driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv')}
+                      alt="Idiomas y Valores"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-4 left-4 bg-amber-500 text-indigo-950 text-[11px] font-extrabold px-3 py-1 rounded-full">
+                      03 · Valores e Idiomas
+                    </span>
+                  </div>
+                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-2">
+                        Inglés BEDA Cambridge y valores franciscanos
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                        Auxiliares nativos, teatro y cine en inglés, proyectos europeos <strong>Erasmus+</strong> y una convivencia basada en la sencillez, la fraternidad y el respeto al entorno.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
+                      {['BEDA', 'Cambridge', 'Erasmus+', 'Franciscanos'].map((tag) => (
+                        <span key={tag} className="text-[11px] font-bold bg-amber-50 text-amber-800 px-2.5 py-1 rounded-lg">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Galería Filtrable de Instalaciones */}
+              <div className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/70 shadow-sm">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-2">
+                    <Maximize2 size={17} className="text-indigo-700 shrink-0" />
+                    <span className="text-sm sm:text-base font-extrabold text-slate-900">
+                      Instalaciones (pulsa para ampliar)
+                    </span>
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    {['Todas', 'Innovación', 'Deporte', 'Infantil y Cuidado', 'Identidad'].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setGalleryFilter(cat)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                          galleryFilter === cat
+                            ? 'bg-indigo-950 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-2 no-scrollbar sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-3 sm:overflow-visible">
+                  {filteredGallery.map((item) => {
+                    const realIdx = FACILITIES_IMAGES.findIndex((f) => f.id === item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setLightboxIndex(realIdx)}
+                        className="min-w-[155px] sm:min-w-0 snap-start shrink-0 group relative h-28 sm:h-32 rounded-2xl overflow-hidden shadow-sm ring-1 ring-slate-900/10"
+                      >
+                        <img
+                          src={item.img}
+                          alt={item.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
+                        <div className="absolute bottom-2.5 left-3 right-3 text-left">
+                          <span className="block text-[9px] uppercase tracking-wider font-bold text-amber-300">
+                            {item.cat}
+                          </span>
+                          <span className="block text-xs font-extrabold text-white leading-tight">
+                            {item.title}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-            <div className="relative">
-              <div className="absolute left-[28px] md:left-1/2 top-4 bottom-4 w-0.5 bg-gradient-to-b from-indigo-100 via-indigo-200 to-indigo-100 md:-translate-x-1/2"></div>
-              <div className="space-y-12">
+          </section>
+
+          {/* BLOQUE 2: ETAPAS EDUCATIVAS */}
+          <section id="etapas" className="py-20 sm:py-24 bg-white border-y border-slate-200/60">
+            <div className="max-w-6xl mx-auto px-5 sm:px-6">
+              <div className="text-center mb-12">
+                <span className="text-xs font-extrabold text-amber-600 uppercase tracking-[0.2em]">
+                  Proyecto Educativo por Etapas
+                </span>
+                <h3 className="text-3xl sm:text-4xl font-extrabold text-slate-950 mt-2">
+                  Un itinerario sólido desde los 3 a los 18 años
+                </h3>
+                <p className="text-slate-500 mt-3 max-w-xl mx-auto text-sm sm:text-base">
+                  Explora la etapa de tu hijo/a para conocer cómo trabajamos y reservar visita directamente.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-2.5 mb-8">
+                {EDUCATIONAL_STAGES.map((stage, idx) => {
+                  const IconS = stage.icon;
+                  const isActive = activeStageIdx === idx;
+                  return (
+                    <button
+                      key={stage.id}
+                      onClick={() => setActiveStageIdx(idx)}
+                      className={`px-5 py-3 rounded-2xl font-bold text-sm flex items-center gap-2.5 transition-all ${
+                        isActive
+                          ? 'bg-indigo-950 text-white shadow-xl shadow-indigo-950/15 -translate-y-0.5'
+                          : 'bg-[#f8f7f4] text-slate-600 border border-slate-200 hover:border-indigo-300'
+                      }`}
+                    >
+                      <IconS size={17} className={isActive ? 'text-amber-400' : 'text-slate-400'} />
+                      <span>{stage.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="bg-[#f8f7f4] rounded-[2rem] p-7 sm:p-10 border border-slate-200/80 shadow-xl shadow-slate-900/5">
+                <div className="grid lg:grid-cols-12 gap-7 items-center pb-8 mb-8 border-b border-slate-200/80">
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className={`text-xs font-extrabold px-3 py-1 rounded-full border ${activeStage.pillBg}`}
+                      >
+                        {activeStage.ages}
+                      </span>
+                      <span className="text-xs font-bold text-slate-600 bg-white px-3 py-1 rounded-full border border-slate-200">
+                        {activeStage.badge}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3.5">
+                      <div
+                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${activeStage.color} text-white flex items-center justify-center shadow-lg shrink-0`}
+                      >
+                        <ActiveStageIcon size={24} />
+                      </div>
+                      <div>
+                        <h4 className="text-2xl sm:text-3xl font-extrabold text-slate-950">
+                          {activeStage.name}
+                        </h4>
+                        <p className="text-xs text-slate-500 font-medium mt-0.5">
+                          {activeStage.schedule}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="text-slate-600 leading-relaxed text-sm sm:text-base">
+                      {activeStage.summary}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        onClick={() => goToBookingWithGrade(activeStage.defaultGrade)}
+                        className="py-3 px-6 bg-indigo-950 hover:bg-indigo-900 text-white rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2 shadow-md"
+                      >
+                        Solicitar visita de {activeStage.name} <ArrowUpRight size={16} />
+                      </button>
+                      <div className="text-xs font-semibold text-indigo-900 bg-white px-4 py-2.5 rounded-xl border border-slate-200 inline-flex items-center gap-2 max-w-full min-w-0">
+                        <Mail size={14} className="text-indigo-700 shrink-0" />
+                        <span className="truncate">{activeStage.coordinator}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5">
+                    <div className="relative h-56 sm:h-64 rounded-3xl overflow-hidden shadow-lg ring-1 ring-slate-900/10">
+                      <img
+                        src={activeStage.photo}
+                        alt={activeStage.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
+                      <span className="absolute bottom-3 left-4 right-4 text-xs font-semibold text-white/95">
+                        {activeStage.photoCaption}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {activeStage.highlights.map((h, i) => (
+                    <div
+                      key={i}
+                      className="p-5 rounded-2xl bg-white border border-slate-200/70 hover:border-indigo-300 transition-colors flex items-start gap-3.5 shadow-sm"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <CheckCircle size={17} />
+                      </div>
+                      <div>
+                        <h5 className="font-extrabold text-slate-900 text-sm sm:text-base mb-1">
+                          {h.title}
+                        </h5>
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                          {h.desc}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* BLOQUE 3: TU VISITA EN 90 MINUTOS + PERSONALIZADOR DE INTERESES */}
+          <section id="visita" className="py-12 sm:py-20 bg-[#f8f7f4]">
+            <div className="max-w-7xl mx-auto px-5 sm:px-6">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-600">
+                    90 minutos con nosotros
+                  </span>
+                  <h3 className="text-2xl sm:text-4xl font-extrabold text-slate-950 mt-1.5">
+                    Así será vuestra Jornada de Puertas Abiertas
+                  </h3>
+                </div>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                  {TOUR_STOPS.map((stop, i) => {
+                    const StopIcon = stop.icon;
+                    return (
+                      <span
+                        key={i}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-white px-3 py-1.5 rounded-full border border-slate-200 text-slate-700 shrink-0"
+                      >
+                        <StopIcon size={13} className="text-indigo-700" /> {stop.name}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-8 sm:mb-10">
                 {[
                   {
+                    step: '01',
                     time: "10'",
-                    title: 'Bienvenida Institucional',
-                    desc: 'Recepción por el equipo de titularidad.',
-                    icon: <User size={20} />,
-                    color: 'text-blue-600 bg-blue-50',
+                    title: 'Bienvenida',
+                    desc: 'Recepción por dirección y presentación cercana de nuestra identidad franciscana.',
+                    icon: User,
                   },
                   {
+                    step: '02',
                     time: "50'",
-                    title: 'Visita Guiada Integral',
-                    desc: 'Recorrido detallado por nuestras instalaciones.',
-                    icon: <MapIcon size={20} />,
-                    color: 'text-emerald-600 bg-emerald-50',
-                    details: TOUR_STOPS,
+                    title: 'Recorrido en Vivo',
+                    desc: 'Visita guiada por Piscina, Infantil, STEAM, Radio/TV, Comedor y patios.',
+                    icon: MapIcon,
                   },
                   {
+                    step: '03',
                     time: "10'",
-                    title: 'Proceso de Admisión',
-                    desc: 'Explicación breve de plazos.',
-                    icon: <FileText size={20} />,
-                    color: 'text-amber-600 bg-amber-50',
+                    title: 'Admisión Clara',
+                    desc: 'Explicación sencilla de plazos, baremo y documentación necesaria.',
+                    icon: FileText,
                   },
                   {
+                    step: '04',
                     time: "20'",
                     title: 'Café y Dudas',
-                    desc: 'Espacio distendido.',
-                    icon: <Coffee size={20} />,
-                    color: 'text-indigo-600 bg-indigo-50',
+                    desc: 'Charla distendida con profesores y coordinadores de cada etapa.',
+                    icon: Coffee,
                   },
-                ].map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={`relative flex items-start md:justify-between group ${
-                      idx % 2 === 0 ? 'md:flex-row-reverse' : ''
-                    }`}
-                  >
-                    <div className="hidden md:block md:w-[45%]"></div>
+                ].map((item) => {
+                  const StepIcon = item.icon;
+                  return (
                     <div
-                      className={`absolute left-0 md:left-1/2 -translate-x-[2px] md:-translate-x-1/2 w-14 h-14 border-4 border-white rounded-full flex items-center justify-center shadow-lg z-10 ${item.color}`}
+                      key={item.step}
+                      className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm hover:shadow-lg transition-all"
                     >
-                      {item.icon}
-                    </div>
-                    <div className="ml-20 md:ml-0 md:w-[45%] bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-xl hover:border-indigo-100 transition-all">
-                      <div className="flex items-center justify-between mb-2">
-                        <h4 className="font-bold text-lg text-slate-800">
-                          {item.title}
-                        </h4>
-                        <span className="text-xs font-bold px-2 py-1 bg-slate-100 text-slate-600 rounded-md">
+                      <div className="flex items-center justify-between mb-3 sm:mb-5">
+                        <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-indigo-950 text-amber-300 flex items-center justify-center">
+                          <StepIcon size={18} />
+                        </span>
+                        <span className="text-[11px] sm:text-xs font-extrabold bg-amber-100 text-amber-900 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full">
                           {item.time}
                         </span>
                       </div>
-                      <p className="text-sm text-slate-500 leading-relaxed mb-3">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                        Paso {item.step}
+                      </span>
+                      <h4 className="text-sm sm:text-lg font-extrabold text-slate-950 mt-0.5 mb-1 sm:mb-2">
+                        {item.title}
+                      </h4>
+                      <p className="text-[11px] sm:text-sm text-slate-600 leading-relaxed">
                         {item.desc}
                       </p>
-                      {item.details && (
-                        <div className="mt-6 pt-4 border-t border-slate-50">
-                          <div className="grid grid-cols-2 gap-3">
-                            {item.details.map((stop, i) => {
-                              const StopIcon = stop.icon;
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Checklist interactivo "Prepara tu visita" que alimenta el formulario */}
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="max-w-md">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-700">
+                    Personaliza tu visita
+                  </span>
+                  <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mt-1">
+                    ¿Qué te gustaría preguntar o ver con más detalle?
+                  </h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Marca los temas que te interesen y los incluiremos automáticamente en tu inscripción.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 flex-1 justify-start lg:justify-end">
+                  {VISIT_INTEREST_TOPICS.map((topic) => {
+                    const active = selectedTopics.includes(topic);
+                    return (
+                      <button
+                        key={topic}
+                        type="button"
+                        onClick={() => toggleVisitTopic(topic)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                          active
+                            ? 'bg-indigo-950 text-white border-indigo-950 shadow-sm'
+                            : 'bg-[#f8f7f4] text-slate-700 border-slate-200 hover:border-indigo-300'
+                        }`}
+                      >
+                        {active && <Check size={13} className="text-amber-400" />}
+                        {topic}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* BLOQUE 4: HUB INTEGRADO DE INSCRIPCIÓN + FECHAS EN VIVO */}
+          <section id="inscripcion" className="py-20 sm:py-24 bg-indigo-950 text-white relative overflow-hidden">
+            <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top_left,#f59e0b,transparent_45%)]" />
+            <div className="max-w-7xl mx-auto px-5 sm:px-6 relative z-10">
+              <div className="grid lg:grid-cols-12 gap-10 items-start">
+                <div className="lg:col-span-5 space-y-6">
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-400">
+                      Acceso para Familias
+                    </span>
+                    <h3 className="text-3xl sm:text-4xl font-extrabold mt-2 tracking-tight">
+                      Reserva tu visita en 1 minuto
+                    </h3>
+                    <p className="text-indigo-200 text-sm sm:text-base mt-3 leading-relaxed">
+                      Al completar el formulario recibirás tu <strong>pase digital con código QR</strong> al instante, listo para guardar en tu calendario o compartir por WhatsApp.
+                    </p>
+                  </div>
+
+                  {/* Tarjeta de Fechas Publicadas */}
+                  <div className="bg-white/10 backdrop-blur-xl rounded-3xl p-6 border border-white/15 space-y-5">
+                    <div>
+                      <h4 className="font-bold text-sm text-amber-300 flex items-center gap-2 mb-3">
+                        <Baby size={16} /> Ed. Infantil y Primaria
+                      </h4>
+                      {slotsEI_EP.length > 0 ? (
+                        <div className="space-y-2">
+                          {slotsEI_EP.map((slot) => (
+                            <div
+                              key={slot.id}
+                              className="flex justify-between items-center text-xs bg-white/10 px-3.5 py-2.5 rounded-xl"
+                            >
+                              <span className="font-semibold text-white">{slot.label}</span>
+                              <span className="font-bold text-amber-300">
+                                {slotStatus[slot.id] === false ? 'Cerrada' : slot.times.join(' · ')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-indigo-100 bg-white/5 p-3.5 rounded-xl border border-dashed border-white/20 flex items-start gap-2.5">
+                          <BellRing size={16} className="text-amber-300 shrink-0 mt-0.5" />
+                          <span>
+                            <strong>Fechas en preparación.</strong> Apúntate en el formulario y te avisaremos en primicia en cuanto se publiquen.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="font-bold text-sm text-amber-300 flex items-center gap-2 mb-3">
+                        <School size={16} /> Ed. Secundaria (ESO)
+                      </h4>
+                      {slotsESO.length > 0 ? (
+                        <div className="space-y-2">
+                          {slotsESO.map((slot) => (
+                            <div
+                              key={slot.id}
+                              className="flex justify-between items-center text-xs bg-white/10 px-3.5 py-2.5 rounded-xl"
+                            >
+                              <span className="font-semibold text-white">{slot.label}</span>
+                              <span className="font-bold text-amber-300">
+                                {slotStatus[slot.id] === false ? 'Cerrada' : slot.times.join(' · ')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-indigo-100 bg-white/5 p-3.5 rounded-xl border border-dashed border-white/20 flex items-start gap-2.5">
+                          <BellRing size={16} className="text-amber-300 shrink-0 mt-0.5" />
+                          <span>
+                            <strong>Fechas en preparación.</strong> Solicita tu aviso prioritario en el formulario adjunto.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-amber-400/15 border border-amber-400/30 text-xs text-amber-100 flex items-start gap-2.5">
+                      <GraduationCap size={18} className="text-amber-300 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="text-white">Bachillerato:</strong> visitas individuales personalizadas durante todo el curso.
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Testimonio real */}
+                  <div className="bg-white/5 rounded-2xl p-5 border border-white/10">
+                    <div className="flex text-amber-400 mb-2">
+                      {[...Array(5)].map((_, i) => (
+                        <Star key={i} fill="currentColor" size={14} />
+                      ))}
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-200 italic leading-relaxed">
+                      "Es un colegio de referencia para todo Madrid. Siendo tan grande no deja de tener un ambiente cercano y familiar. Se preocupan por cada alumno con sinceridad."
+                    </p>
+                    <p className="text-[11px] font-bold text-amber-300 mt-2">
+                      P. P. · Reseña verificada Google (5/5)
+                    </p>
+                  </div>
+                </div>
+
+                {/* Columna Derecha: Formulario o Boarding Pass */}
+                <div className="lg:col-span-7">
+                  {!lastBooking ? (
+                    <form
+                      onSubmit={handleSubmit}
+                      className="bg-white text-slate-800 rounded-[2rem] p-6 sm:p-9 shadow-2xl space-y-6"
+                    >
+                      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                        <div>
+                          <h4 className="text-xl font-extrabold text-slate-950">
+                            Formulario de Inscripción
+                          </h4>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Todos los campos marcados con * son obligatorios
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLookupQuery('');
+                            setLookupResult(null);
+                            setLookupSearched(false);
+                            setShowLookupModal(true);
+                          }}
+                          className="text-xs font-bold text-indigo-700 hover:underline flex items-center gap-1"
+                        >
+                          <Ticket size={14} /> ¿Ya tienes reserva?
+                        </button>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Nombre y Apellidos del Padre / Madre / Tutor *
+                          </label>
+                          <input
+                            required
+                            type="text"
+                            name="parentName"
+                            value={formData.parentName}
+                            onChange={handleInputChange}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="Ej. María García López"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Correo Electrónico *
+                          </label>
+                          <input
+                            required
+                            type="email"
+                            name="email"
+                            value={formData.email}
+                            onChange={handleInputChange}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="familia@ejemplo.com"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Teléfono Móvil *
+                          </label>
+                          <input
+                            required
+                            type="tel"
+                            name="phone"
+                            value={formData.phone}
+                            onChange={handleInputChange}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="600 000 000"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Nombre Alumno/a *
+                          </label>
+                          <input
+                            required
+                            type="text"
+                            name="childName"
+                            value={formData.childName}
+                            onChange={handleInputChange}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="Ej. Sofía"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Año Nacimiento *
+                          </label>
+                          <input
+                            required
+                            type="number"
+                            min="2005"
+                            max="2027"
+                            name="childAge"
+                            value={formData.childAge}
+                            onChange={handleInputChange}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="2023"
+                          />
+                        </div>
+                        <div>
+                          <label className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            <span>Curso de Interés *</span>
+                            {autoDetectedGrade && (
+                              <span className="text-[10px] normal-case font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                Auto
+                              </span>
+                            )}
+                          </label>
+                          <select
+                            name="interestedGrade"
+                            value={formData.interestedGrade}
+                            onChange={handleInputChange}
+                            required
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                          >
+                            <option value="">Selecciona...</option>
+                            {GRADES.map((grade) => (
+                              <option key={grade} value={grade}>
+                                {grade}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {formData.interestedGrade && isBachillerato && (
+                        <div className="p-4 bg-indigo-50 rounded-2xl border border-indigo-100 flex items-start gap-3 text-xs text-indigo-950">
+                          <GraduationCap size={20} className="text-indigo-700 shrink-0 mt-0.5" />
+                          <div>
+                            <strong>Visita Personalizada de Bachillerato:</strong> completa el registro y nos pondremos en contacto contigo para acordar día y hora.
+                          </div>
+                        </div>
+                      )}
+
+                      {formData.interestedGrade && isWaitlistMode && (
+                        <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 flex items-start gap-3 text-xs text-amber-950">
+                          <BellRing size={20} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div>
+                            <strong>Lista de Aviso Prioritario ({formData.interestedGrade}):</strong>{' '}
+                            {relevantSlots.length === 0
+                              ? 'todavía no hay fechas publicadas para esta etapa.'
+                              : 'los turnos actuales están completos o cerrados.'}{' '}
+                            Te avisaremos con prioridad en cuanto se abran nuevas plazas.
+                          </div>
+                        </div>
+                      )}
+
+                      {formData.interestedGrade && !isBachillerato && hasAnyAvailableSlot && (
+                        <div className="space-y-3">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                            Elige tu fecha y horario *
+                          </label>
+                          <div className="grid gap-3">
+                            {relevantSlots.map((slot) => {
+                              const maxCap = slot.capacity || DEFAULT_MAX_CAPACITY;
+                              const isClosedByAdmin = slotStatus[slot.id] === false;
                               return (
                                 <div
-                                  key={i}
-                                  className="flex items-center gap-3 p-2 bg-slate-50 rounded-lg border border-slate-100"
+                                  key={slot.id}
+                                  className={`p-4 rounded-2xl border transition-all ${
+                                    formData.selectedDate === slot.label
+                                      ? 'border-indigo-600 bg-indigo-50/40'
+                                      : 'border-slate-200 bg-slate-50/50'
+                                  }`}
                                 >
-                                  <div
-                                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${stop.color}`}
-                                  >
-                                    <StopIcon size={14} />
+                                  <div className="flex items-center justify-between mb-2.5 text-sm font-bold text-slate-900">
+                                    <span className="flex items-center gap-2">
+                                      <Calendar size={15} className="text-indigo-700" />
+                                      {slot.label}
+                                    </span>
+                                    {isClosedByAdmin && (
+                                      <span className="text-[11px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">
+                                        Cerrado
+                                      </span>
+                                    )}
                                   </div>
-                                  <span className="text-xs font-bold text-slate-600">
-                                    {stop.name}
-                                  </span>
+                                  <div className="flex flex-wrap gap-2">
+                                    {slot.times.map((time) => {
+                                      const count = slotOccupancy[`${slot.label}_${time}`] || 0;
+                                      const remaining = Math.max(0, maxCap - count);
+                                      const isFull = count >= maxCap;
+                                      const isHighDemand = count >= HIGH_DEMAND_THRESHOLD && !isFull;
+                                      const isBlocked = isFull || isClosedByAdmin;
+                                      const isSelected =
+                                        formData.selectedDate === slot.label &&
+                                        formData.selectedTime === time;
+
+                                      return (
+                                        <button
+                                          key={time}
+                                          type="button"
+                                          disabled={isBlocked}
+                                          onClick={() => handleSlotSelect(slot.label, time, slot.date)}
+                                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                            isBlocked
+                                              ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                              : isSelected
+                                              ? 'bg-indigo-950 text-white shadow-md'
+                                              : 'bg-white text-slate-700 border border-slate-200 hover:border-indigo-400'
+                                          }`}
+                                        >
+                                          <Clock size={13} />
+                                          <span>{time}</span>
+                                          {isFull ? (
+                                            <span>(Completo)</span>
+                                          ) : isHighDemand ? (
+                                            <span className="text-[10px] text-amber-600">
+                                              · Quedan {remaining}
+                                            </span>
+                                          ) : null}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
                               );
                             })}
                           </div>
                         </div>
                       )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
 
-          {/* Metodología */}
-          <div className="max-w-7xl mx-auto px-6 mb-24">
-            <div className="bg-white/80 backdrop-blur-xl p-10 md:p-16 rounded-[2.5rem] shadow-xl border border-white relative overflow-hidden">
-              <div className="text-center mb-12">
-                <h3 className="text-3xl font-extrabold text-slate-900 mb-3">
-                  Vanguardia Metodológica
-                </h3>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-                {PROJECTS_DATA.slice(0, 4).map((item, i) => {
-                  const PIcon = item.icon;
-                  return (
-                    <div key={i} className="text-center p-4 border rounded-2xl">
-                      <div
-                        className={`w-16 h-16 rounded-xl flex items-center justify-center mx-auto mb-4 ${item.color}`}
+                      {selectedTopics.length > 0 && (
+                        <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-100 text-xs text-indigo-900">
+                          <span className="font-bold">Temas seleccionados:</span>{' '}
+                          {selectedTopics.join(', ')}
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                          Comentarios o consultas adicionales (opcional)
+                        </label>
+                        <input
+                          type="text"
+                          name="notes"
+                          value={formData.notes}
+                          onChange={handleInputChange}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                          placeholder="Ej. Alergias, hermanos, horario preferido..."
+                        />
+                      </div>
+
+                      <label className="flex items-start gap-2.5 p-3.5 bg-slate-50 rounded-xl cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="acceptPrivacy"
+                          checked={formData.acceptPrivacy}
+                          onChange={handleInputChange}
+                          className="mt-0.5 w-4 h-4 text-indigo-900 border-slate-300 rounded focus:ring-indigo-500"
+                        />
+                        <span className="text-xs text-slate-600 leading-relaxed">
+                          Acepto la política de privacidad para gestionar mi visita y recibir la confirmación por parte del Colegio San Buenaventura.
+                        </span>
+                      </label>
+
+                      {formError && (
+                        <div className="p-3.5 bg-rose-50 text-rose-800 rounded-xl font-semibold text-xs flex items-center gap-2 border border-rose-200">
+                          <AlertCircle size={16} className="shrink-0" /> {formError}
+                        </div>
+                      )}
+
+                      <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                        <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 px-3.5 py-2.5 rounded-xl">
+                          <span className="text-xs font-bold text-slate-500 uppercase flex items-center gap-1.5">
+                            <Users size={14} /> Asistentes:
+                          </span>
+                          <select
+                            name="attendeesCount"
+                            value={formData.attendeesCount}
+                            onChange={handleInputChange}
+                            className="bg-transparent font-extrabold text-slate-900 text-sm outline-none cursor-pointer"
+                          >
+                            {[1, 2, 3, 4].map((n) => (
+                              <option key={n} value={n}>
+                                {n} {n === 1 ? 'persona' : 'personas'}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 px-3.5 py-2.5 rounded-xl">
+                          <span className="text-xs font-bold text-slate-500 uppercase flex items-center gap-1.5">
+                            <Baby size={14} /> ¿Con hijo/a?:
+                          </span>
+                          <select
+                            name="comesWithChild"
+                            value={formData.comesWithChild}
+                            onChange={handleInputChange}
+                            className="bg-transparent font-extrabold text-indigo-950 text-xs sm:text-sm outline-none cursor-pointer"
+                          >
+                            <option value="Sí, con nuestro/a hijo/a">Sí, viene</option>
+                            <option value="No, solo adultos">Solo adultos</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full bg-indigo-950 hover:bg-indigo-900 text-white px-7 py-4 rounded-xl font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60"
                       >
-                        <PIcon size={28} />
+                        <Send size={15} />
+                        {loading
+                          ? 'Confirmando...'
+                          : isWaitlistMode
+                          ? 'Unirme a Lista Prioritaria'
+                          : 'Confirmar Inscripción'}
+                      </button>
+                    </form>
+                  ) : (
+                    /* BOARDING PASS DIGITAL DE CONFIRMACIÓN */
+                    <div className="bg-white text-slate-800 rounded-[2rem] shadow-2xl overflow-hidden print-only-card animate-fade-in">
+                      <div className="bg-gradient-to-r from-emerald-600 to-teal-600 p-7 text-white flex items-center justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2 text-emerald-100 text-xs font-bold uppercase tracking-wider">
+                            <CheckCircle size={15} /> Pase Digital Confirmado
+                          </div>
+                          <h4 className="text-2xl font-extrabold mt-1">
+                            {lastBooking.isWaitlist
+                              ? '¡Solicitud Registrada!'
+                              : '¡Os esperamos en el Colegio!'}
+                          </h4>
+                          <p className="text-emerald-50 text-xs mt-1">
+                            Familia <strong>{formData.parentName}</strong>
+                          </p>
+                        </div>
+                        <span className="bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-mono font-extrabold">
+                          {lastBooking.bookingCode}
+                        </span>
                       </div>
-                      <h4 className="font-bold">{item.title}</h4>
+
+                      <div className="p-7 space-y-5">
+                        <div
+                          className={`p-3.5 rounded-xl border flex items-start gap-2.5 text-xs ${
+                            lastBooking.emailSent
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                              : 'bg-indigo-50 border-indigo-100 text-indigo-900'
+                          }`}
+                        >
+                          <MailCheck size={17} className="shrink-0 mt-0.5" />
+                          <div>
+                            {lastBooking.emailSent ? (
+                              <>
+                                <strong>Email de confirmación enviado</strong> a{' '}
+                                <strong>{formData.email}</strong>.
+                              </>
+                            ) : (
+                              <>
+                                <strong>Pase digital listo.</strong> Puedes recuperarlo cuando quieras en <em>"Mi Reserva"</em> con tu código <strong>{lastBooking.bookingCode}</strong>.
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="bg-slate-50 rounded-2xl p-5 border-2 border-dashed border-slate-200 flex flex-col sm:flex-row gap-5 items-center">
+                          <div className="bg-white p-2.5 rounded-xl border border-slate-200 shrink-0 flex flex-col items-center">
+                            {!qrFailed ? (
+                              <img
+                                src={`https://api.qrserver.com/v1/create-qr-code/?size=104x104&data=${encodeURIComponent(
+                                  `SBV|${lastBooking.bookingCode}|${formData.parentName}|${formData.selectedDate}`
+                                )}`}
+                                alt="Código QR de reserva"
+                                className="w-24 h-24 rounded-lg"
+                                onError={() => setQrFailed(true)}
+                              />
+                            ) : (
+                              <div className="w-24 h-24 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-900">
+                                <QrCode size={40} />
+                              </div>
+                            )}
+                            <span className="text-[10px] font-mono font-bold text-slate-500 mt-1">
+                              {lastBooking.bookingCode}
+                            </span>
+                          </div>
+
+                          <div className="flex-1 w-full space-y-2 text-xs">
+                            <div className="flex justify-between border-b border-slate-200/70 pb-1.5">
+                              <span className="text-slate-500">Día / Modalidad</span>
+                              <span className="font-bold text-slate-900">
+                                {isBachillerato
+                                  ? 'Visita Individual'
+                                  : lastBooking.isWaitlist
+                                  ? 'Lista Prioritaria'
+                                  : formData.selectedDate}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-b border-slate-200/70 pb-1.5">
+                              <span className="text-slate-500">Hora</span>
+                              <span className="font-bold text-indigo-800">
+                                {isBachillerato
+                                  ? 'A concertar'
+                                  : lastBooking.isWaitlist
+                                  ? 'Pendiente'
+                                  : formData.selectedTime}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-b border-slate-200/70 pb-1.5">
+                              <span className="text-slate-500">Alumno/a</span>
+                              <span className="font-bold text-slate-900">
+                                {formData.childName} ({formData.interestedGrade})
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">Asistentes</span>
+                              <span className="font-bold text-slate-900">
+                                {formData.attendeesCount}{' '}
+                                {Number(formData.attendeesCount) === 1 ? 'persona' : 'personas'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-2.5 no-print">
+                          {!isBachillerato && !lastBooking.isWaitlist && (
+                            <>
+                              <button
+                                onClick={() => addToGoogleCalendar()}
+                                className="py-3 bg-indigo-950 text-white rounded-xl font-bold hover:bg-indigo-900 text-xs flex items-center justify-center gap-1.5"
+                              >
+                                <CalendarPlus size={15} /> Google Calendar
+                              </button>
+                              <button
+                                onClick={() => downloadIcsFile()}
+                                className="py-3 bg-indigo-50 text-indigo-950 border border-indigo-200 rounded-xl font-bold hover:bg-indigo-100 text-xs flex items-center justify-center gap-1.5"
+                              >
+                                <CalendarCheck size={15} /> iPhone / Outlook (.ics)
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={shareViaWhatsApp}
+                            className="py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 text-xs flex items-center justify-center gap-1.5"
+                          >
+                            <MessageCircle size={15} /> Enviar por WhatsApp
+                          </button>
+                          <button
+                            onClick={() => window.print()}
+                            className="py-3 bg-slate-100 text-slate-800 rounded-xl font-bold hover:bg-slate-200 text-xs flex items-center justify-center gap-1.5"
+                          >
+                            <Printer size={15} /> Imprimir / PDF
+                          </button>
+                          <button
+                            onClick={copySummaryText}
+                            className="py-3 bg-slate-100 text-slate-800 rounded-xl font-bold hover:bg-slate-200 text-xs flex items-center justify-center gap-1.5 sm:col-span-2"
+                          >
+                            <Copy size={14} /> Copiar resumen de reserva
+                          </button>
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            setFormData({
+                              parentName: '',
+                              email: '',
+                              phone: '',
+                              childName: '',
+                              childAge: '',
+                              interestedGrade: '',
+                              selectedDate: '',
+                              selectedTime: '',
+                              selectedSlotRawDate: '',
+                              attendeesCount: 1,
+                              notes: '',
+                              acceptPrivacy: false,
+                            });
+                            setSelectedTopics([]);
+                            setLastBooking(null);
+                          }}
+                          className="w-full py-2 text-xs font-bold text-indigo-700 hover:underline no-print"
+                        >
+                          Realizar otra inscripción
+                        </button>
+                      </div>
                     </div>
-                  );
-                })}
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Instalaciones */}
-          <section className="py-20 bg-white">
-            <div className="max-w-7xl mx-auto px-6">
-              <div className="text-center mb-16">
-                <h3 className="text-4xl font-extrabold text-slate-900 mb-4">
-                  Espacios para crecer
+          {/* BLOQUE 5: FAQ Y CONTACTO DIRECTO */}
+          <section id="faq" className="py-20 bg-[#f8f7f4]">
+            <div className="max-w-7xl mx-auto px-5 sm:px-6 grid lg:grid-cols-12 gap-12">
+              <div className="lg:col-span-7">
+                <span className="text-xs font-extrabold text-amber-600 uppercase tracking-[0.2em]">
+                  Resolvemos tus dudas
+                </span>
+                <h3 className="text-3xl font-extrabold text-slate-950 mt-2 mb-8">
+                  Preguntas Frecuentes
                 </h3>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                {FACILITIES_IMAGES.map((item) => {
-                  const FacilityIcon = item.icon;
-                  return (
+                <div className="space-y-3">
+                  {[
+                    {
+                      q: '¿Cuáles son los horarios lectivos y servicios de conciliación?',
+                      a: 'Infantil y Primaria tienen jornada partida (8:45/9:00 a 12:15/12:30 y 14:00/14:15 a 16:00/16:15). ESO y Bachillerato tienen jornada continuada (8:15 a 14:15). Disponemos de servicio de Madrugadores con desayuno y cocina propia diaria.',
+                    },
+                    {
+                      q: '¿Cómo trabajáis el inglés (Programa BEDA)?',
+                      a: 'Potenciamos el idioma con más horas lectivas, auxiliares nativos de conversación, inmersiones lingüísticas, teatro y cine en VOSE, preparando al alumnado para los exámenes oficiales de Cambridge desde Primaria hasta Bachillerato.',
+                    },
+                    {
+                      q: '¿Puedo acudir con mi hijo/a a la Jornada de Puertas Abiertas?',
+                      a: '¡Por supuesto! La visita está pensada también para que los futuros alumnos recorran las instalaciones y se ilusionen con su nuevo colegio.',
+                    },
+                    {
+                      q: '¿Es obligatorio el uniforme escolar?',
+                      a: 'Sí, el uniforme escolar y la equipación deportiva son obligatorios en Infantil, Primaria y ESO. En Bachillerato no es necesario.',
+                    },
+                    {
+                      q: '¿Cómo funciona el Departamento de Orientación?',
+                      a: 'Realiza un seguimiento cercano e individualizado en coordinación con familias y tutores para atender la diversidad, acompañar el talento y orientar académicamente hacia la universidad en ESO y Bachillerato.',
+                    },
+                  ].map((item, idx) => (
                     <div
-                      key={item.id}
-                      className={`${item.cols} relative h-64 rounded-3xl overflow-hidden group shadow-lg cursor-pointer`}
+                      key={idx}
+                      className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden"
                     >
-                      <img
-                        src={item.img}
-                        alt={item.title}
-                        loading="lazy"
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 will-change-transform transform-gpu"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-90 transition-opacity duration-300"></div>
-                      <div className="absolute bottom-0 left-0 p-6 z-20 translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                        <h4 className="text-white text-xl font-bold flex items-center gap-2 mb-1">
-                          <FacilityIcon size={20} className="text-white/90" />
-                          {item.title}
-                        </h4>
-                      </div>
+                      <button
+                        onClick={() => toggleFaq(idx)}
+                        className="w-full flex justify-between items-center p-5 text-left font-bold text-slate-900 text-sm sm:text-base"
+                      >
+                        <span className="pr-4">{item.q}</span>
+                        {openFaq === idx ? (
+                          <ChevronUp size={18} className="text-indigo-700 shrink-0" />
+                        ) : (
+                          <ChevronDown size={18} className="text-slate-400 shrink-0" />
+                        )}
+                      </button>
+                      {openFaq === idx && (
+                        <div className="px-5 pb-5 text-slate-600 text-xs sm:text-sm leading-relaxed">
+                          {item.a}
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
 
-          {/* Testimonios */}
-          <section className="bg-slate-900 text-white py-24 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-900/30 rounded-full blur-3xl -mr-20 -mt-20"></div>
-            <div className="max-w-7xl mx-auto px-6 relative z-10">
-              <div className="text-center mb-16">
-                <h3 className="text-4xl font-extrabold mb-4">
-                  Lo que dicen nuestras familias
-                </h3>
-              </div>
-              <div className="grid md:grid-cols-2 lg:grid-cols-2 gap-8">
-                <div className="bg-white/5 p-8 rounded-3xl border border-white/10">
-                  <div className="flex text-amber-400 mb-4 space-x-1">
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                  </div>
-                  <p className="text-slate-300 text-lg italic mb-6">
-                    "Un colegio de referencia. Ambiente cercano y familiar."
-                  </p>
-                  <div className="font-bold">
-                    P. P.{' '}
-                    <span className="block text-sm font-normal text-slate-400">
-                      Familia del Centro
-                    </span>
-                  </div>
-                </div>
-                <div className="bg-white/5 p-8 rounded-3xl border border-white/10">
-                  <div className="flex text-amber-400 mb-4 space-x-1">
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                  </div>
-                  <p className="text-slate-300 text-lg italic mb-6">
-                    "Trato personal magnífico. Mi hija se siente motivada."
-                  </p>
-                  <div className="font-bold">
-                    M. M.{' '}
-                    <span className="block text-sm font-normal text-slate-400">
-                      Madre de alumna
-                    </span>
-                  </div>
-                </div>
-                <div className="bg-white/5 p-8 rounded-3xl border border-white/10">
-                  <div className="flex text-amber-400 mb-4 space-x-1">
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                  </div>
-                  <p className="text-slate-300 text-lg italic mb-6">
-                    "El colegio de mis nietas. Muy bueno, nos tratan muy bien y
-                    estamos muy contentos."
-                  </p>
-                  <div className="font-bold">
-                    N. G.{' '}
-                    <span className="block text-sm font-normal text-slate-400">
-                      Abuela de alumnas
-                    </span>
-                  </div>
-                </div>
-                <div className="bg-white/5 p-8 rounded-3xl border border-white/10">
-                  <div className="flex text-amber-400 mb-4 space-x-1">
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                    <Star fill="currentColor" size={18} />
-                  </div>
-                  <p className="text-slate-300 text-lg italic mb-6">
-                    "El mejor colegio de la historia. Mi prima va y dice que le
-                    encanta."
-                  </p>
-                  <div className="font-bold">
-                    A. J. O.{' '}
-                    <span className="block text-sm font-normal text-slate-400">
-                      Familiar de alumna
-                    </span>
+              <div className="lg:col-span-5 space-y-5">
+                <div className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm">
+                  <span className="text-xs font-extrabold text-amber-600 uppercase tracking-[0.2em]">
+                    Trato Directo
+                  </span>
+                  <h4 className="text-xl font-extrabold text-slate-950 mt-1 mb-5">
+                    Coordinación por Etapas
+                  </h4>
+                  <div className="space-y-3">
+                    {STAGE_CONTACTS.map((c, idx) => {
+                      const IconC = c.Icon;
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#f8f7f4] border border-slate-200/60"
+                        >
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${c.color}`}
+                          >
+                            <IconC size={18} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold text-slate-900">
+                              {c.stage} · {c.name}
+                            </div>
+                            <div className="text-[11px] text-indigo-700 truncate">{c.email}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
-              <div className="mt-12 text-center">
-                <a
-                  href={MICOLE_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors text-sm"
-                >
-                  Ver todas las opiniones en Micole <ExternalLink size={14} />
-                </a>
-              </div>
-            </div>
-          </section>
-
-          {/* FAQ */}
-          <section className="max-w-4xl mx-auto my-24 px-6">
-            <h3 className="text-3xl font-extrabold text-center mb-12 text-slate-900">
-              Preguntas Frecuentes
-            </h3>
-            <div className="space-y-4">
-              {[
-                {
-                  q: '¿Cuándo es el periodo oficial de admisión?',
-                  a: 'El plazo oficial de presentación de solicitudes para el curso 2025-26 es del 11 al 25 de Marzo, ambos inclusive. Nosotros te ayudamos con todo el proceso.',
-                },
-                {
-                  q: '¿La piscina tiene coste adicional?',
-                  a: 'La natación está integrada dentro de la asignatura de Educación Física. Además, existe la opción de escuela de natación como actividad extraescolar, que sí tiene un coste asociado.',
-                },
-                {
-                  q: '¿Tenéis cocina propia?',
-                  a: 'Sí, contamos con cocina propia en las instalaciones. Nuestros menús se elaboran diariamente en el colegio con productos frescos y de calidad, atendiendo a todas las necesidades dietéticas y alergias.',
-                },
-                {
-                  q: '¿Hay servicio de horario ampliado?',
-                  a: "Sí, para facilitar la conciliación familiar disponemos de servicio de 'Madrugadores' con opción de desayuno, así como de actividades extraescolares por la tarde.",
-                },
-                {
-                  q: '¿Cómo funciona el proyecto bilingüe?',
-                  a: 'Desarrollamos un Proyecto Propio de Bilingüismo autorizado por la Comunidad de Madrid. Aumentamos las horas de exposición al inglés, contamos con auxiliares de conversación nativos y preparamos para exámenes oficiales de Cambridge.',
-                },
-                {
-                  q: '¿Es obligatorio el uso de uniforme?',
-                  a: 'Sí, el uso del uniforme escolar y la equipación deportiva del centro es obligatorio en las etapas de Educación Infantil, Primaria y Secundaria (ESO). En Bachillerato no es necesario.',
-                },
-              ].map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`border rounded-2xl transition-all duration-300 overflow-hidden ${
-                    openFaq === idx
-                      ? 'bg-indigo-50 border-indigo-200 shadow-md'
-                      : 'bg-white border-slate-200 hover:border-indigo-300'
-                  }`}
-                >
-                  <button
-                    onClick={() => toggleFaq(idx)}
-                    className={`w-full flex justify-between items-center p-6 text-left font-bold transition-colors ${
-                      openFaq === idx
-                        ? 'text-indigo-800'
-                        : 'text-slate-800 hover:text-indigo-800'
-                    }`}
-                    style={{ backgroundColor: 'white' }}
-                  >
-                    <span className="text-lg pr-4">{item.q}</span>
-                    {openFaq === idx ? (
-                      <ChevronUp
-                        size={24}
-                        className="text-indigo-600 shrink-0"
-                      />
-                    ) : (
-                      <ChevronDown
-                        size={24}
-                        className="text-slate-400 shrink-0"
-                      />
-                    )}
-                  </button>
-                  <div
-                    className={`bg-white transition-all duration-300 ease-in-out ${
-                      openFaq === idx
-                        ? 'max-h-96 opacity-100'
-                        : 'max-h-0 opacity-0'
-                    }`}
-                  >
-                    <div className="p-6 pt-0 text-slate-600 leading-relaxed bg-white">
-                      {item.a}
-                    </div>
-                  </div>
-                </div>
-              ))}
             </div>
           </section>
         </>
       )}
 
-      {view === 'form' && (
-        <main className="max-w-3xl mx-auto px-4 py-12 relative z-10">
-          <button
-            onClick={() => setView('landing')}
-            className="text-slate-500 hover:text-indigo-800 mb-8 flex items-center gap-2 text-sm font-medium transition-colors group"
-          >
-            <span className="bg-white p-2 rounded-full shadow-sm border border-slate-200 group-hover:border-indigo-300 transition-colors">
-              <ChevronRight className="rotate-180" size={16} />
-            </span>
-            Volver al inicio
-          </button>
-
-          <div className="bg-white/90 backdrop-blur-xl rounded-[2.5rem] shadow-2xl shadow-indigo-100/50 overflow-hidden border border-white relative">
-            <div className="h-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 relative z-10"></div>
-            <div className="p-10 pb-0 relative z-10">
-              <h2 className="text-3xl font-extrabold text-slate-900 mb-2">
-                Reserva tu Visita
-              </h2>
-              <p className="text-slate-500">Completa el formulario.</p>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="p-10 space-y-12 relative z-10"
-            >
-              <section className="bg-white/60 p-8 rounded-3xl border border-slate-200/60 shadow-sm backdrop-blur-sm">
-                <h3 className="text-lg font-bold text-indigo-900 flex items-center gap-3 mb-6">
-                  <div className="bg-indigo-100 p-2 rounded-xl text-indigo-700 shadow-sm">
-                    <User size={20} />
-                  </div>
-                  Datos de la Familia
-                </h3>
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div className="col-span-2">
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                      Nombre y Apellidos
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      name="parentName"
-                      value={formData.parentName}
-                      onChange={handleInputChange}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-4 text-slate-900"
-                      placeholder="Ej. María García"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                      Email
-                    </label>
-                    <input
-                      required
-                      type="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleInputChange}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-4 text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                      Teléfono
-                    </label>
-                    <input
-                      required
-                      type="tel"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleInputChange}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-4 text-slate-900"
-                    />
-                  </div>
-                </div>
-              </section>
-
-              <section className="bg-white/60 p-8 rounded-3xl border border-slate-200/60 shadow-sm backdrop-blur-sm">
-                <h3 className="text-lg font-bold text-indigo-900 flex items-center gap-3 mb-6">
-                  <div className="bg-indigo-100 p-2 rounded-xl text-indigo-700 shadow-sm">
-                    <Baby size={20} />
-                  </div>
-                  Datos del Alumno/a
-                </h3>
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div className="col-span-2 md:col-span-1">
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                      Nombre
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      name="childName"
-                      value={formData.childName}
-                      onChange={handleInputChange}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-4 text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                      Año Nacimiento
-                    </label>
-                    <input
-                      required
-                      type="number"
-                      name="childAge"
-                      value={formData.childAge}
-                      onChange={handleInputChange}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-4 text-slate-900"
-                    />
-                  </div>
-                  <div className="col-span-2 md:col-span-1">
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                      Curso de Interés
-                    </label>
-                    <select
-                      name="interestedGrade"
-                      value={formData.interestedGrade}
-                      onChange={handleInputChange}
-                      required
-                      className="w-full bg-white border border-slate-200 rounded-xl p-4 text-slate-900"
-                    >
-                      <option value="">Selecciona curso...</option>
-                      {GRADES.map((grade) => (
-                        <option key={grade} value={grade}>
-                          {grade}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-lg font-bold text-indigo-900 flex items-center gap-3 mb-6">
-                  <div className="bg-indigo-100 p-2 rounded-xl text-indigo-700 shadow-sm">
-                    <Clock size={20} />
-                  </div>
-                  Elige tu Turno
-                </h3>
-                <div className="grid gap-4">
-                  {!formData.interestedGrade && (
-                    <div className="p-8 bg-blue-50 rounded-2xl text-center text-blue-800">
-                      <Info className="mx-auto mb-2" />
-                      Selecciona primero el curso de interés.
-                    </div>
-                  )}
-                  {formData.interestedGrade && relevantSlots.length === 0 && (
-                    <div className="p-8 bg-slate-50 rounded-2xl text-center">
-                      <p className="text-slate-500">
-                        No hay fechas disponibles.
-                      </p>
-                    </div>
-                  )}
-                  {formData.interestedGrade &&
-                    relevantSlots.map((slot) => {
-                      const count =
-                        slotOccupancy[`${slot.label}_${slot.times[0]}`] || 0;
-                      const isFull = count >= MAX_CAPACITY;
-                      const isHighDemand =
-                        count >= HIGH_DEMAND_THRESHOLD && !isFull;
-                      const isSelected = formData.selectedDate === slot.label;
-                      const isClosedByAdmin = slotStatus[slot.id] === false;
-                      const isBlocked = isFull || isClosedByAdmin;
-                      return (
-                        <div
-                          key={slot.id}
-                          className={`bg-white p-6 rounded-2xl border ${
-                            isSelected
-                              ? 'border-indigo-500 ring-2'
-                              : 'border-slate-200'
-                          } relative overflow-hidden`}
-                        >
-                          <div className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <Calendar size={18} /> {slot.label}
-                          </div>
-                          {isHighDemand && !isBlocked && (
-                            <div className="absolute top-0 right-0 bg-amber-100 text-amber-700 text-[10px] font-bold px-3 py-1 rounded-bl-xl">
-                              Alta demanda
-                            </div>
-                          )}
-                          {isClosedByAdmin && (
-                            <div className="absolute top-0 right-0 bg-red-100 text-red-700 text-[10px] font-bold px-3 py-1 rounded-bl-xl">
-                              Cerrado
-                            </div>
-                          )}
-                          <div className="flex flex-wrap gap-3">
-                            {slot.times.map((time) => (
-                              <button
-                                key={time}
-                                type="button"
-                                disabled={isBlocked}
-                                onClick={() =>
-                                  handleSlotSelect(slot.label, time)
-                                }
-                                className={`px-6 py-3 rounded-xl text-sm font-bold ${
-                                  isBlocked
-                                    ? 'bg-slate-100 text-slate-400'
-                                    : isSelected
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-slate-50 text-slate-600 border border-slate-200'
-                                }`}
-                              >
-                                {time} {isFull && '(Completo)'}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-
-                <div className="mt-12">
-                  <div className="text-center mb-8">
-                    <h4 className="text-lg font-bold text-slate-800 mb-2">
-                      ¿No te encajan estos horarios?
-                    </h4>
-                    <p className="text-slate-500 text-sm">
-                      Contacta con coordinación:
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {STAGE_CONTACTS.map((contact, idx) => {
-                      const ContactIcon = contact.Icon;
-                      return (
-                        <div
-                          key={idx}
-                          className="flex items-start p-4 bg-white border border-slate-100 rounded-2xl shadow-sm"
-                        >
-                          <div
-                            className={`w-12 h-12 rounded-full flex items-center justify-center mr-4 ${contact.color} bg-opacity-20 shrink-0`}
-                          >
-                            <ContactIcon
-                              size={20}
-                              className={contact.color.split(' ')[0]}
-                            />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <span className="block text-xs font-bold uppercase text-slate-400">
-                              {contact.stage}
-                            </span>
-                            <span className="block text-sm font-bold text-slate-800 truncate">
-                              {contact.name}
-                            </span>
-                            <div
-                              className="flex items-center gap-1.5 text-xs text-indigo-600 font-medium bg-indigo-50 px-2 py-1.5 rounded w-fit max-w-full mt-1 break-all"
-                              title={contact.email}
-                            >
-                              <Mail size={12} className="shrink-0" />
-                              {contact.email}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </section>
-
-              <div className="pt-8 border-t border-slate-100">
-                <div className="flex items-start gap-3 mb-8 p-4 bg-slate-50 rounded-xl">
-                  <input
-                    type="checkbox"
-                    name="acceptPrivacy"
-                    checked={formData.acceptPrivacy}
-                    onChange={handleInputChange}
-                    className="mt-1 w-5 h-5 text-indigo-600 border-slate-300 rounded"
-                  />
-                  <label className="text-sm text-slate-600">
-                    Acepto la política de privacidad.
-                  </label>
-                </div>
-                {formError && (
-                  <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl font-semibold text-sm">
-                    {formError}
-                  </div>
-                )}
-                <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                  <div className="flex items-center gap-3 bg-white border border-slate-200 px-5 py-3 rounded-xl w-full md:w-auto">
-                    <label className="text-sm font-bold text-slate-500 uppercase">
-                      Asistentes:
-                    </label>
-                    <select
-                      name="attendeesCount"
-                      value={formData.attendeesCount}
-                      onChange={handleInputChange}
-                      className="bg-transparent border-none font-extrabold text-slate-900 focus:ring-0 text-lg outline-none"
-                    >
-                      {[1, 2, 3, 4].map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full md:w-auto bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-10 py-4 rounded-xl font-bold shadow-xl hover:shadow-indigo-200 transition-all hover:-translate-y-1"
-                  >
-                    {loading ? 'Procesando...' : 'Confirmar Reserva'}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </main>
-      )}
-
-      {view === 'success' && (
-        <main className="max-w-xl mx-auto px-4 py-24 text-center">
-          <div className="bg-white rounded-[2.5rem] shadow-2xl p-12">
-            <CheckCircle size={48} className="text-emerald-500 mx-auto mb-4" />
-            <h2 className="text-4xl font-extrabold text-slate-900 mb-4">
-              ¡Reserva Confirmada!
-            </h2>
-            <p className="text-slate-500 mb-8">
-              Gracias <strong>{formData.parentName}</strong>.
-            </p>
-            <div className="bg-slate-50 rounded-2xl p-8 text-left mb-8 border border-slate-100 relative">
-              <div className="flex flex-col gap-4">
-                <div className="flex justify-between border-b border-slate-200 pb-3">
-                  <span className="text-slate-500">Día</span>
-                  <span className="font-bold text-slate-900">
-                    {formData.selectedDate}
-                  </span>
-                </div>
-                <div className="flex justify-between border-b border-slate-200 pb-3">
-                  <span className="text-slate-500">Hora</span>
-                  <span className="font-bold text-indigo-700">
-                    {formData.selectedTime}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Alumno/a</span>
-                  <span className="font-bold text-slate-900">
-                    {formData.childName}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-blue-50 text-blue-800 p-4 rounded-xl mb-8 border border-blue-100 text-sm">
-              <p className="mb-2">
-                <strong>Nota importante:</strong> Unos días antes de la visita
-                nos pondremos en contacto contigo a través del email facilitado
-                para recordarte la cita.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-4">
-              <button
-                onClick={addToGoogleCalendar}
-                className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 shadow-lg"
-              >
-                <CalendarPlus size={20} /> Añadir a Google Calendar
-              </button>
-
-              <button
-                onClick={() => {
-                  setFormData({
-                    parentName: '',
-                    email: '',
-                    phone: '',
-                    childName: '',
-                    childAge: '',
-                    currentSchool: '',
-                    interestedGrade: '',
-                    selectedDate: '',
-                    selectedTime: '',
-                    attendeesCount: 1,
-                    acceptPrivacy: false,
-                  });
-                  setView('landing');
-                }}
-                className="px-8 py-4 bg-slate-800 text-white rounded-xl font-bold"
-              >
-                Volver al Inicio
-              </button>
-            </div>
-          </div>
-        </main>
-      )}
-
+      {/* ==================== ADMIN LOGIN ==================== */}
       {view === 'adminLogin' && (
-        <main className="max-w-md mx-auto px-4 py-20">
-          <div className="bg-white p-10 rounded-[2rem] shadow-2xl border border-slate-100">
-            <h2 className="text-2xl font-bold text-slate-900 mb-8">
-              Acceso Centro
+        <main className="max-w-md mx-auto w-full px-4 py-20 animate-fade-in">
+          <div className="bg-white p-9 rounded-[2rem] shadow-2xl border border-slate-100">
+            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-900 flex items-center justify-center mx-auto mb-5">
+              <Lock size={22} />
+            </div>
+            <h2 className="text-2xl font-extrabold text-slate-900 mb-2 text-center">
+              Acceso Dirección y Secretaría
             </h2>
-            <form onSubmit={handleAdminLogin}>
-              <input
-                type="password"
-                value={adminPassInput}
-                onChange={(e) => setAdminPassInput(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl p-4 mb-6 text-slate-900 bg-white"
-                placeholder="Contraseña"
-              />
-              <div className="flex gap-3">
+            <p className="text-slate-500 text-xs text-center mb-7">
+              Gestiona las fechas de puertas abiertas, check-in, analítica y confirmaciones.
+            </p>
+            <form onSubmit={handleAdminLogin} className="space-y-3.5">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  Correo oficial (opcional · Firebase Auth)
+                </label>
+                <input
+                  type="email"
+                  value={adminEmailInput}
+                  onChange={(e) => setAdminEmailInput(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl p-3.5 text-sm text-slate-900 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                  placeholder="direccion@sanbuenaventura.org"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  Clave de acceso *
+                </label>
+                <input
+                  type="password"
+                  value={adminPassInput}
+                  onChange={(e) => setAdminPassInput(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl p-3.5 text-sm text-slate-900 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                  placeholder="Contraseña de centro"
+                  autoFocus
+                  required
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setView('landing')}
-                  className="w-1/2 py-3 bg-slate-100 rounded-xl font-bold"
+                  className="w-1/2 py-3.5 bg-slate-100 rounded-xl font-bold text-slate-600 hover:bg-slate-200 transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="w-1/2 py-3 bg-indigo-900 text-white font-bold rounded-xl hover:bg-indigo-800 transition-colors"
+                  className="w-1/2 py-3.5 bg-indigo-950 text-white font-bold rounded-xl hover:bg-indigo-900 transition-colors"
                 >
                   Entrar
                 </button>
@@ -1757,245 +3797,747 @@ export default function App() {
         </main>
       )}
 
+      {/* ==================== PANEL DE ADMINISTRACIÓN PRO ==================== */}
       {view === 'admin' && (
-        <main className="max-w-7xl mx-auto px-6 py-8">
-          <div className="flex justify-between items-center mb-10">
-            <h2 className="text-3xl font-extrabold text-slate-900">
-              Panel de Control
-            </h2>
-            <div className="flex gap-3">
+        <main className="max-w-7xl mx-auto w-full px-5 sm:px-6 py-8 animate-fade-in">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 no-print">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950">
+                Centro de Mando · Puertas Abiertas
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                Check-in en puerta, analítica de demanda, gestor de fechas y confirmaciones automáticas.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => copyFilteredEmails(true)}
+                className="bg-amber-100 hover:bg-amber-200 text-amber-950 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5"
+              >
+                <BellRing size={15} /> Emails Lista Prioritaria
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="bg-slate-200 hover:bg-slate-300 text-slate-900 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5"
+              >
+                <Printer size={15} /> Imprimir Lista
+              </button>
+              <button
+                onClick={exportExcelByDay}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-extrabold text-xs transition-colors flex items-center gap-1.5 shadow-sm"
+              >
+                <Download size={15} /> Excel por Días (.xls)
+              </button>
+              <button
+                onClick={copyToClipboard}
+                className="bg-indigo-950 hover:bg-indigo-900 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5"
+              >
+                <ClipboardCopy size={15} /> Copiar Tabla
+              </button>
               <button
                 onClick={exportToCSV}
-                className="bg-emerald-600 text-white px-4 py-2 rounded-lg font-bold"
+                className="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5"
               >
-                Descargar CSV
+                <Download size={15} /> CSV
               </button>
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-8">
-            <h3 className="font-bold text-lg mb-4">Gestión de Fechas</h3>
-            <form
-              onSubmit={handleAddSlot}
-              className="flex flex-wrap gap-4 mb-6"
-            >
-              <input
-                type="date"
-                value={newSlotDate}
-                onChange={(e) => setNewSlotDate(e.target.value)}
-                className="border p-2 rounded bg-white text-slate-900"
-                required
-              />
-              <input
-                type="time"
-                value={newSlotTime}
-                onChange={(e) => setNewSlotTime(e.target.value)}
-                className="border p-2 rounded bg-white text-slate-900"
-                required
-              />
-              <input
-                type="text"
-                value={newSlotLabel}
-                onChange={(e) => setNewSlotLabel(e.target.value)}
-                placeholder="Etiqueta"
-                className="border p-2 rounded bg-white text-slate-900"
-                required
-              />
-              <select
-                value={newSlotGroup}
-                onChange={(e) => setNewSlotGroup(e.target.value)}
-                className="border p-2 rounded bg-white text-slate-900"
-              >
-                <option value="EI_EP">Infantil/Primaria</option>
-                <option value="ESO_BTO">Secundaria/Bach</option>
-              </select>
-              <button
-                type="submit"
-                className="bg-blue-600 text-white p-2 rounded"
-              >
-                <PlusCircle />
-              </button>
-            </form>
-            <div className="grid gap-4 md:grid-cols-3">
-              {displaySlots.map((slot) => {
-                const isClosed = slotStatus[slot.id] === false;
-                return (
-                  <div
-                    key={slot.id}
-                    className={`p-4 border rounded-xl flex justify-between items-center transition-colors ${
-                      isClosed ? 'bg-red-50 border-red-200' : 'bg-white'
-                    }`}
+          {/* KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 no-print">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <span className="text-xs font-bold text-slate-400 uppercase">Familias Inscritas</span>
+              <div className="text-3xl font-extrabold text-slate-900 mt-1">
+                {registrations.length}
+              </div>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <span className="text-xs font-bold text-slate-400 uppercase">Asistentes Activos</span>
+              <div className="text-3xl font-extrabold text-indigo-900 mt-1">{totalAttendees}</div>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <span className="text-xs font-bold text-slate-400 uppercase">Check-in en Puerta</span>
+              <div className="text-3xl font-extrabold text-emerald-700 mt-1">
+                {checkedInCount}{' '}
+                <span className="text-sm text-slate-400 font-semibold">/ {registrations.length}</span>
+              </div>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <span className="text-xs font-bold text-slate-400 uppercase">Fechas Publicadas</span>
+              <div className="text-3xl font-extrabold text-slate-900 mt-1">
+                {displaySlots.length}
+              </div>
+            </div>
+          </div>
+
+          {/* Tabs Admin */}
+          <div className="flex gap-2 mb-6 overflow-x-auto pb-1 no-print">
+            {[
+              { id: 'registrations', label: 'Inscripciones y Check-in', icon: Users },
+              { id: 'slots', label: 'Crear y Gestionar Fechas', icon: Calendar },
+              { id: 'analytics', label: 'Analítica y Ocupación', icon: BarChart3 },
+              { id: 'settings', label: 'Email Confirmación y Web', icon: SlidersHorizontal },
+            ].map((tab) => {
+              const IconT = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setAdminTab(tab.id)}
+                  className={`px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 whitespace-nowrap transition-all ${
+                    adminTab === tab.id
+                      ? 'bg-indigo-950 text-white shadow-md'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <IconT size={16} /> {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* TAB 1: INSCRIPCIONES */}
+          {adminTab === 'registrations' && (
+            <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row justify-between lg:items-center gap-4 bg-slate-50/60 no-print">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-bold text-lg text-slate-900 mr-2">
+                    Registros ({filteredRegistrations.length})
+                  </h3>
+                  {(['ALL', 'WAITLIST', 'INDIVIDUAL']).map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setFilterStage(f)}
+                      className={`text-xs font-bold px-3 py-1.5 rounded-full transition-colors ${
+                        filterStage === f
+                          ? 'bg-indigo-950 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      {f === 'ALL'
+                        ? 'Todos'
+                        : f === 'WAITLIST'
+                        ? 'Lista Prioritaria'
+                        : 'Bachillerato'}
+                    </button>
+                  ))}
+                  <select
+                    value={filterDateLabel}
+                    onChange={(e) => setFilterDateLabel(e.target.value)}
+                    className="text-xs font-bold bg-white border border-slate-200 rounded-full px-3 py-1.5 text-slate-700 outline-none"
                   >
-                    <div>
-                      <div className="font-bold flex items-center gap-2">
-                        {slot.label}
-                        {isClosed && (
-                          <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full border border-red-200">
-                            Cerrado
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-slate-500">{slot.group}</div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() =>
-                          toggleSlotStatus(slot.id, slotStatus[slot.id])
-                        }
-                        className={`transition-colors p-1.5 rounded-lg ${
-                          isClosed
-                            ? 'text-red-500 hover:bg-red-100'
-                            : 'text-emerald-600 hover:bg-emerald-50'
+                    <option value="ALL">Todas las fechas</option>
+                    {uniqueRegisteredDates.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => copyFilteredEmails(false)}
+                    className="text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-full"
+                  >
+                    Copiar emails de esta vista
+                  </button>
+                </div>
+                <div className="relative">
+                  <Search
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                    size={16}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Buscar familia, alumno o SBV-..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none w-full sm:w-72 bg-white"
+                  />
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 border-b text-[11px] uppercase text-slate-500 font-bold tracking-wider">
+                    <tr>
+                      <th className="p-4">Fecha / Código</th>
+                      <th className="p-4">Familia</th>
+                      <th className="p-4">Alumno/a</th>
+                      <th className="p-4 text-center">Curso</th>
+                      <th className="p-4 text-center">Asist.</th>
+                      <th className="p-4 text-center no-print">Recordatorio 24h</th>
+                      <th className="p-4 text-center">Check-in</th>
+                      <th className="p-4 text-right no-print">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {filteredRegistrations.map((reg) => (
+                      <tr
+                        key={reg.id}
+                        className={`hover:bg-slate-50/80 transition-colors ${
+                          reg.status === 'cancelled' ? 'opacity-50 line-through' : ''
                         }`}
-                        title={
-                          isClosed ? 'Desbloquear fecha' : 'Bloquear fecha'
-                        }
                       >
-                        {isClosed ? <Lock size={18} /> : <Unlock size={18} />}
-                      </button>
-                      {!String(slot.id).startsWith('def_') && (
-                        <button
-                          onClick={() => handleDeleteSlot(slot.id)}
-                          className="text-slate-400 hover:text-red-500 p-1.5 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Eliminar fecha"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      )}
+                        <td className="p-4">
+                          <div className="font-bold text-indigo-950">{reg.selectedDate}</div>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span className="text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded font-semibold">
+                              {reg.selectedTime}
+                            </span>
+                            {reg.bookingCode && (
+                              <span className="text-[11px] font-mono text-slate-500">
+                                {reg.bookingCode}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <div className="font-semibold text-slate-900">{reg.parentName}</div>
+                          <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                            <Phone size={11} /> {reg.phone}
+                          </div>
+                          <div className="text-xs text-slate-500 flex items-center gap-1">
+                            <Mail size={11} /> {reg.email}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <div className="font-semibold text-slate-900">{reg.childName}</div>
+                          <div className="text-xs text-slate-500">Año: {reg.childAge}</div>
+                          {reg.notes && (
+                            <div className="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded mt-1 max-w-xs truncate">
+                              {reg.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-4 text-center">
+                          <span className="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
+                            {reg.interestedGrade}
+                          </span>
+                        </td>
+                        <td className="p-4 text-center">
+                          <div className="font-bold text-slate-800">{reg.attendeesCount || 1}</div>
+                          {reg.comesWithChild && (
+                            <div className="text-[10px] text-indigo-700 font-semibold mt-0.5">
+                              {String(reg.comesWithChild).startsWith('Sí') ? 'Con hijo/a' : 'Solo adultos'}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-4 text-center no-print">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => sendWhatsAppReminder(reg)}
+                              title="Enviar recordatorio 24h por WhatsApp"
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold inline-flex items-center gap-1 transition-colors"
+                            >
+                              <MessageCircle size={13} /> WA
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => sendEmailReminder(reg)}
+                              title="Enviar recordatorio 24h por Email"
+                              className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1 transition-colors"
+                            >
+                              <Mail size={13} />
+                            </button>
+                            {reg.reminderSent && (
+                              <span
+                                title="Recordatorio enviado"
+                                className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center"
+                              >
+                                <Check size={11} />
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-4 text-center">
+                          <button
+                            onClick={() => toggleCheckIn(reg.id, Boolean(reg.checkedIn))}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                              reg.checkedIn
+                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-800'
+                            }`}
+                          >
+                            <UserCheck size={14} />
+                            {reg.checkedIn ? 'Asistió' : 'Marcar'}
+                          </button>
+                        </td>
+                        <td className="p-4 text-right no-print">
+                          <button
+                            onClick={() => handleDeleteClick(reg.id)}
+                            className="text-slate-400 hover:text-rose-600 p-2 hover:bg-rose-50 rounded-lg transition-colors"
+                            title="Eliminar registro"
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredRegistrations.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="p-10 text-center text-slate-500 italic">
+                          No hay inscripciones que coincidan con el filtro.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: GESTIÓN DE FECHAS */}
+          {adminTab === 'slots' && (
+            <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200">
+              <h3 className="font-extrabold text-xl text-slate-900 mb-1 flex items-center gap-2">
+                <Calendar size={20} className="text-indigo-700" /> Crear Nueva Fecha de Puertas Abiertas
+              </h3>
+              <p className="text-xs text-slate-500 mb-6">
+                Al elegir la fecha en el calendario, la etiqueta en español se genera automáticamente. Puedes indicar varios horarios separados por coma (ej. 09:10, 14:20).
+              </p>
+
+              <form
+                onSubmit={handleAddSlot}
+                className="grid sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8 p-5 bg-slate-50 rounded-2xl border border-slate-100 items-end"
+              >
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Fecha *</label>
+                  <input
+                    type="date"
+                    value={newSlotDate}
+                    onChange={(e) => handleNewSlotDateChange(e.target.value)}
+                    className="w-full border border-slate-200 p-2.5 rounded-xl bg-white text-slate-900 text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Hora(s) *</label>
+                  <input
+                    type="text"
+                    value={newSlotTime}
+                    onChange={(e) => setNewSlotTime(e.target.value)}
+                    placeholder="09:10 ó 09:10, 14:20"
+                    className="w-full border border-slate-200 p-2.5 rounded-xl bg-white text-slate-900 text-sm"
+                    required
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Etiqueta visible *
+                  </label>
+                  <input
+                    type="text"
+                    value={newSlotLabel}
+                    onChange={(e) => setNewSlotLabel(e.target.value)}
+                    placeholder="Ej: Jueves 18 de Febrero"
+                    className="w-full border border-slate-200 p-2.5 rounded-xl bg-white text-slate-900 text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Etapa y Aforo</label>
+                  <div className="flex gap-2">
+                    <select
+                      value={newSlotGroup}
+                      onChange={(e) => setNewSlotGroup(e.target.value)}
+                      className="flex-1 border border-slate-200 p-2.5 rounded-xl bg-white text-slate-900 text-sm"
+                    >
+                      <option value="EI_EP">Infantil/Primaria</option>
+                      <option value="ESO">Secundaria</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={newSlotCapacity}
+                      onChange={(e) => setNewSlotCapacity(Number(e.target.value))}
+                      title="Plazas máximas"
+                      className="w-16 border border-slate-200 p-2.5 rounded-xl bg-white text-slate-900 text-sm text-center"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="bg-indigo-950 hover:bg-indigo-900 text-white py-2.5 px-4 rounded-xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  <PlusCircle size={18} /> Publicar
+                </button>
+              </form>
+
+              {displaySlots.length === 0 ? (
+                <div className="text-center py-12 border-2 border-dashed border-slate-200 rounded-2xl">
+                  <Calendar size={34} className="mx-auto text-slate-300 mb-3" />
+                  <p className="font-bold text-slate-700">No hay fechas publicadas todavía</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Usa el formulario superior para añadir las fechas cuando estén confirmadas.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-3">
+                  {displaySlots.map((slot) => {
+                    const isClosed = slotStatus[slot.id] === false;
+                    return (
+                      <div
+                        key={slot.id}
+                        className={`p-4 border rounded-2xl flex justify-between items-center transition-colors ${
+                          isClosed ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-slate-200'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-bold text-slate-900">{slot.label}</div>
+                          <div className="text-xs text-slate-500 flex flex-wrap gap-2 mt-1">
+                            <span className="font-semibold text-indigo-700">
+                              {slot.times.join(', ')}
+                            </span>
+                            <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded">
+                              {slot.group === 'EI_EP' ? 'EI/EP' : 'ESO'}
+                            </span>
+                            <span>Aforo: {slot.capacity || DEFAULT_MAX_CAPACITY}</span>
+                          </div>
+                        </div>
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={() => toggleSlotStatus(slot.id, slotStatus[slot.id])}
+                            className={`p-2 rounded-lg transition-colors ${
+                              isClosed
+                                ? 'text-rose-600 bg-rose-100'
+                                : 'text-slate-400 hover:text-indigo-700 hover:bg-indigo-50'
+                            }`}
+                            title={isClosed ? 'Reabrir fecha' : 'Cerrar fecha'}
+                          >
+                            {isClosed ? <Ban size={17} /> : <Lock size={17} />}
+                          </button>
+                          <button
+                            onClick={() => handleDeleteSlot(slot.id)}
+                            className="text-rose-400 hover:text-rose-600 hover:bg-rose-50 p-2 rounded-lg transition-colors"
+                            title="Eliminar fecha"
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: ANALÍTICA VISUAL */}
+          {adminTab === 'analytics' && (
+            <div className="grid lg:grid-cols-2 gap-6">
+              <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200">
+                <h3 className="font-extrabold text-lg text-slate-900 mb-5 flex items-center gap-2">
+                  <BarChart3 size={20} className="text-indigo-700" /> Demanda por Etapa Educativa
+                </h3>
+                <div className="space-y-4">
+                  {Object.entries(stageBreakdown).map(([stage, count]) => {
+                    const pct =
+                      registrations.length > 0
+                        ? Math.round((count / registrations.length) * 100)
+                        : 0;
+                    return (
+                      <div key={stage}>
+                        <div className="flex justify-between text-sm font-bold mb-1.5">
+                          <span className="text-slate-700">{stage}</span>
+                          <span className="text-indigo-900">
+                            {count} familias ({pct}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-indigo-900 to-amber-500 rounded-full transition-all duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200">
+                <h3 className="font-extrabold text-lg text-slate-900 mb-5 flex items-center gap-2">
+                  <Calendar size={20} className="text-indigo-700" /> Ocupación de Fechas Publicadas
+                </h3>
+                {displaySlots.length === 0 ? (
+                  <p className="text-sm text-slate-500 italic">No hay fechas publicadas actualmente.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {displaySlots.map((slot) =>
+                      slot.times.map((time) => {
+                        const used = slotOccupancy[`${slot.label}_${time}`] || 0;
+                        const cap = slot.capacity || DEFAULT_MAX_CAPACITY;
+                        const pct = Math.min(100, Math.round((used / cap) * 100));
+                        return (
+                          <div key={`${slot.id}_${time}`}>
+                            <div className="flex justify-between text-xs font-bold mb-1">
+                              <span className="text-slate-700">
+                                {slot.label} · {time} ({slot.group})
+                              </span>
+                              <span className={pct >= 90 ? 'text-rose-600' : 'text-indigo-900'}>
+                                {used} / {cap} plazas ({pct}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  pct >= 90 ? 'bg-rose-500' : pct >= 50 ? 'bg-amber-500' : 'bg-emerald-500'
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: CONFIGURACIÓN DE EMAIL Y WEB */}
+          {adminTab === 'settings' && (
+            <div className="grid lg:grid-cols-2 gap-6">
+              <form
+                onSubmit={handleSaveSettings}
+                className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200 space-y-6"
+              >
+                <div>
+                  <h3 className="font-extrabold text-xl text-slate-900 flex items-center gap-2">
+                    <MailCheck size={20} className="text-indigo-700" /> Confirmación Automática por Email
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Configura el envío automático de confirmación a las familias cuando rellenan el formulario.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5">
+                    Método de envío
+                  </label>
+                  <select
+                    value={settingsDraft.emailProvider}
+                    onChange={(e) =>
+                      setSettingsDraft((s) => ({ ...s, emailProvider: e.target.value }))
+                    }
+                    className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                  >
+                    <option value="none">Solo Pase Digital con QR en pantalla</option>
+                    <option value="webhook">Google Apps Script Webhook (100% Gratuito con Gmail)</option>
+                    <option value="emailjs">EmailJS (API directa)</option>
+                  </select>
+                </div>
+
+                {settingsDraft.emailProvider === 'webhook' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5">
+                      URL del Web App de Google Apps Script
+                    </label>
+                    <input
+                      type="url"
+                      value={settingsDraft.webhookUrl}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => ({ ...s, webhookUrl: e.target.value }))
+                      }
+                      placeholder="https://script.google.com/macros/s/.../exec"
+                      className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                    />
+                  </div>
+                )}
+
+                {settingsDraft.emailProvider === 'emailjs' && (
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      value={settingsDraft.emailjsServiceId}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => ({ ...s, emailjsServiceId: e.target.value }))
+                      }
+                      placeholder="Service ID (ej. service_xxx)"
+                      className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                    />
+                    <input
+                      type="text"
+                      value={settingsDraft.emailjsTemplateId}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => ({ ...s, emailjsTemplateId: e.target.value }))
+                      }
+                      placeholder="Template ID (ej. template_xxx)"
+                      className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                    />
+                    <input
+                      type="text"
+                      value={settingsDraft.emailjsPublicKey}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => ({ ...s, emailjsPublicKey: e.target.value }))
+                      }
+                      placeholder="Public Key"
+                      className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                    />
+                  </div>
+                )}
+
+                <hr className="border-slate-100" />
+
+                <div>
+                  <h4 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
+                    <Settings size={17} /> Banner y Cuenta Atrás
+                  </h4>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-500 mb-1">
+                        Texto del banner superior
+                      </label>
+                      <input
+                        type="text"
+                        value={settingsDraft.bannerText}
+                        onChange={(e) =>
+                          setSettingsDraft((s) => ({ ...s, bannerText: e.target.value }))
+                        }
+                        className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-500 mb-1">
+                        Etiqueta destacada del banner
+                      </label>
+                      <input
+                        type="text"
+                        value={settingsDraft.bannerHighlight}
+                        onChange={(e) =>
+                          setSettingsDraft((s) => ({ ...s, bannerHighlight: e.target.value }))
+                        }
+                        placeholder="Ej. Del 11 al 25 de Marzo"
+                        className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-500 mb-1">
+                        Fecha cuenta atrás (dejar vacío para ocultar)
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={settingsDraft.countdownDate}
+                        onChange={(e) =>
+                          setSettingsDraft((s) => ({ ...s, countdownDate: e.target.value }))
+                        }
+                        className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50"
+                      />
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                </div>
 
-          <div className="bg-white rounded-3xl shadow-lg border border-slate-200 overflow-hidden">
-            <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b">
-                <tr>
-                  <th className="p-4">Fecha Visita</th>
-                  <th className="p-4">Familia</th>
-                  <th className="p-4">Alumno (Curso Interés)</th>
-                  <th className="p-4">Acción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRegistrations.map((reg) => (
-                  <tr key={reg.id} className="border-b last:border-0">
-                    <td className="p-4">
-                      <div className="font-bold text-slate-900">
-                        {reg.selectedDate}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {reg.selectedTime}
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="font-bold text-slate-900">
-                        {reg.parentName}
-                      </div>
-                      <div className="flex flex-col gap-0.5 mt-1">
-                        <span className="text-xs text-slate-500 flex items-center gap-1">
-                          <Mail size={10} /> {reg.email}
-                        </span>
-                        <span className="text-xs text-slate-500 flex items-center gap-1">
-                          <Phone size={10} /> {reg.phone}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="font-bold text-slate-900">
-                        {reg.childName}
-                      </div>
-                      <div className="mt-1">
-                        <span className="inline-block bg-indigo-50 text-indigo-700 text-xs font-bold px-2 py-0.5 rounded border border-indigo-100">
-                          {reg.interestedGrade}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <button
-                        onClick={() => handleDelete(reg.id)}
-                        className="text-red-500 p-2 hover:bg-red-50 rounded-lg transition-colors"
-                        title="Eliminar inscripción"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <button
+                    type="submit"
+                    className="bg-indigo-950 hover:bg-indigo-900 text-white px-6 py-3 rounded-xl font-bold text-sm flex items-center gap-2"
+                  >
+                    <Check size={16} /> Guardar Configuración
+                  </button>
+                  {settingsDraft.emailProvider !== 'none' && (
+                    <button
+                      type="button"
+                      disabled={testingEmail}
+                      onClick={handleTestEmail}
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-5 py-3 rounded-xl font-bold text-sm"
+                    >
+                      {testingEmail ? 'Enviando...' : 'Enviar correo de prueba'}
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              <div className="bg-slate-900 text-slate-100 p-6 sm:p-8 rounded-3xl shadow-sm flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-widest text-amber-400">
+                    Guía Rápida · 2 minutos
+                  </span>
+                  <h3 className="text-xl font-extrabold mt-1 mb-3">
+                    Cómo activar emails automáticos gratis con Google
+                  </h3>
+                  <ol className="text-xs text-slate-300 space-y-2 list-decimal pl-4 mb-5 leading-relaxed">
+                    <li>
+                      Entra en <strong>script.google.com</strong> con la cuenta del colegio y crea un proyecto nuevo.
+                    </li>
+                    <li>Pega el código de abajo y guarda el proyecto.</li>
+                    <li>
+                      Pulsa <strong>Implementar &gt; Nueva implementación &gt; Aplicación web</strong> (Acceso: <em>Cualquier usuario</em>).
+                    </li>
+                    <li>
+                      Copia la URL generada y pégala en <strong>URL del Web App</strong> en el formulario de la izquierda.
+                    </li>
+                  </ol>
+                  <pre className="bg-slate-950 text-emerald-300 p-4 rounded-2xl text-[11px] overflow-x-auto max-h-64 border border-white/10">
+                    {APPS_SCRIPT_SNIPPET}
+                  </pre>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(APPS_SCRIPT_SNIPPET);
+                    showToast('Código de Google Apps Script copiado', 'success');
+                  }}
+                  className="mt-5 w-full py-3 bg-amber-400 hover:bg-amber-300 text-indigo-950 font-extrabold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Copy size={16} /> Copiar código de Apps Script
+                </button>
+              </div>
+            </div>
+          )}
         </main>
       )}
 
-      {/* Footer code remains same... */}
-      <footer className="bg-slate-950 text-slate-400 py-16 border-t border-slate-900 mt-auto">
-        <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-4 gap-12 text-sm">
-          <div className="col-span-2">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-white p-2 rounded-lg">
+      {/* Barra inferior rápida en móvil para llegar al formulario con 1 toque */}
+      {view === 'landing' && (
+        <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-white/15 px-4 py-2.5 flex items-center justify-between gap-2.5 no-print">
+          <button
+            type="button"
+            onClick={() => {
+              setLookupQuery('');
+              setLookupResult(null);
+              setLookupSearched(false);
+              setShowLookupModal(true);
+            }}
+            className="px-3.5 py-2.5 rounded-xl bg-white/10 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+          >
+            <Ticket size={14} className="text-amber-300" /> Mi Reserva
+          </button>
+          <button
+            type="button"
+            onClick={() => goToBookingWithGrade()}
+            className="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 text-indigo-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg"
+          >
+            {displaySlots.length > 0 ? 'Abre la puerta a su futuro' : 'Quiero venir a conoceros'}
+            <ArrowUpRight size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Footer con Mapa */}
+      <footer className="bg-slate-950 text-slate-400 py-14 pb-24 sm:pb-14 border-t border-slate-900 mt-auto no-print">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 grid md:grid-cols-12 gap-10 text-sm items-center">
+          <div className="md:col-span-5">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="bg-white p-2 rounded-xl">
                 <img src={LOGO_URL} alt="Logo" className="h-8 w-auto" />
               </div>
-              <h4 className="text-white font-bold text-xl">
-                Colegio San Buenaventura
-              </h4>
-            </div>
-            <p className="mb-4 leading-relaxed max-w-sm text-slate-300">
-              Somos referente educativo en la zona. Excelencia académica y
-              valores franciscanos.
-            </p>
-            <div className="flex gap-4">
-              <a
-                href={INSTAGRAM_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center hover:bg-white/20 text-white"
-              >
-                <Instagram size={20} />
-              </a>
-              <a
-                href={`mailto:${DEFAULT_CONTACT_EMAIL}`}
-                className="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center hover:bg-white/20 text-white"
-              >
-                <Mail size={20} />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center hover:bg-white/20 text-white"
-              >
-                <Globe size={20} />
-              </a>
-            </div>
-          </div>
-          <div className="col-span-2">
-            <h4 className="text-white font-bold text-lg mb-6">Ubicación</h4>
-            <div className="space-y-4">
-              <p className="flex items-start gap-3">
-                <MapPin size={18} className="text-indigo-500 shrink-0 mt-0.5" />{' '}
-                <span>
-                  C/ de El Greco 16
-                  <br />
-                  28011, Madrid
-                  <br />
-                  (Distrito Latina)
+              <div>
+                <h4 className="text-white font-bold text-lg leading-none">
+                  Colegio San Buenaventura
+                </h4>
+                <span className="text-xs text-amber-400 font-semibold">
+                  Franciscanos Menores · Madrid
                 </span>
-              </p>
-              <div className="w-full h-56 rounded-2xl overflow-hidden shadow-2xl border border-slate-700 bg-slate-800">
-                <iframe
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3038.273030380369!2d-3.754799923447954!3d40.40277397144122!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd41883a9928c23d%3A0x679c3c582570020!2sColegio%20San%20Buenaventura!5e0!3m2!1ses!2ses!4v1709230000000!5m2!1ses!2ses"
-                  width="100%"
-                  height="100%"
-                  style={{ border: 0 }}
-                  allowFullScreen={true}
-                  loading="lazy"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  title="Mapa Colegio San Buenaventura"
-                ></iframe>
               </div>
             </div>
-            <div className="mt-4">
+            <p className="mb-4 leading-relaxed max-w-sm text-slate-400 text-xs sm:text-sm">
+              Innovación pedagógica, plurilingüismo y valores franciscanos desde Infantil hasta Bachillerato.
+            </p>
+            <p className="flex items-start gap-2.5 mb-5 text-slate-300 text-xs sm:text-sm">
+              <MapPin size={17} className="text-amber-400 shrink-0 mt-0.5" />
+              <span>C/ de El Greco 16, 28011 Madrid (Distrito Latina)</span>
+            </p>
+            <div className="flex flex-wrap gap-3 items-center">
               <button
                 onClick={() =>
                   window.open(
@@ -2003,16 +4545,43 @@ export default function App() {
                     '_blank'
                   )
                 }
-                className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-500 transition-colors shadow-lg"
+                className="inline-flex items-center gap-2 bg-indigo-900 hover:bg-indigo-800 text-white px-4 py-2.5 rounded-xl font-bold transition-colors text-xs uppercase tracking-wider"
               >
-                <Navigation size={18} />
-                Cómo llegar
+                <Navigation size={14} /> Cómo llegar
               </button>
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="w-10 h-10 bg-slate-900 border border-slate-800 rounded-full flex items-center justify-center hover:bg-indigo-900 text-white transition-colors"
+                aria-label="Instagram"
+              >
+                <Instagram size={18} />
+              </a>
+              <a
+                href={`mailto:${DEFAULT_CONTACT_EMAIL}`}
+                className="w-10 h-10 bg-slate-900 border border-slate-800 rounded-full flex items-center justify-center hover:bg-indigo-900 text-white transition-colors"
+                aria-label="Email"
+              >
+                <Mail size={18} />
+              </a>
+            </div>
+          </div>
+
+          <div className="md:col-span-7">
+            <div className="rounded-3xl overflow-hidden border border-slate-800 shadow-2xl h-56 bg-slate-800">
+              <iframe
+                title="Mapa Colegio San Buenaventura Madrid"
+                src="https://maps.google.com/maps?q=Colegio+San+Buenaventura+Calle+del+Greco+16+Madrid&t=&z=16&ie=UTF8&iwloc=&output=embed"
+                loading="lazy"
+                className="w-full h-full border-0"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
             </div>
           </div>
         </div>
-        <div className="text-center mt-16 pt-8 border-t border-slate-900 text-xs text-slate-600">
-          © 2026 Colegio San Buenaventura Madrid. Todos los derechos reservados.
+        <div className="text-center mt-12 pt-8 border-t border-slate-900 text-xs text-slate-600 px-6">
+          © {new Date().getFullYear()} Colegio San Buenaventura Madrid · Todos los derechos reservados.
         </div>
       </footer>
     </div>
