@@ -179,20 +179,20 @@ const HERO_SPOTLIGHTS = [
   },
 ];
 
-// Simulador "Un Día en el Colegio" + recomendador por etapa
+// Horarios reales y conciliación por etapa
 const DAY_IN_LIFE_DATA = [
   {
     id: 'infantil',
     label: 'Infantil (3–5 años)',
     recommendedGrade: 'Infantil 3 años',
     birthHint: 'Nacidos en 2022–2024',
-    tagline: 'EMAT, rincones, estimulación temprana y proyectos en familia',
+    tagline: 'Jornada partida · Apertura de puertas a las 08:35',
     timeline: [
-      { hour: '07:00', title: 'Madrugadores (07:00–08:45)', desc: 'Acogida temprana con desayuno antes de la apertura de puertas a las 08:35.' },
-      { hour: '08:45', title: 'EMAT, Rincones y Proyectos', desc: 'Trabajo por proyectos con gran participación de las familias, bits enciclopédicos y robótica.' },
-      { hour: '10:30', title: 'Psicomotricidad vivencial e Inglés', desc: 'Estimulación temprana por movilidad, especialistas de inglés y auxiliares de conversación.' },
-      { hour: '12:15', title: 'Comedor con cocina propia (12:15–14:00)', desc: 'Menús elaborados cada mañana en el colegio adaptados a alergias.' },
-      { hour: '14:00', title: 'Pastoral, talleres y extraescolares (16:00)', desc: 'Hermanamientos e identidad personal hasta las 16:00, y después extraescolares y ampliaciones.' },
+      { hour: '07:00 – 08:45', title: 'Madrugadores', desc: 'Servicio opcional de acogida temprana antes del comienzo de las clases.' },
+      { hour: '08:45 – 12:15', title: 'Clases de mañana', desc: 'Apertura de puertas a las 08:35 para entrar con tranquilidad al aula.' },
+      { hour: '12:15 – 14:00', title: 'Comedor escolar', desc: 'Cocina propia en el colegio con menús diarios y dietas adaptadas.' },
+      { hour: '14:00 – 16:00', title: 'Clases de tarde', desc: 'Continuación de la jornada escolar hasta la salida de las 16:00.' },
+      { hour: 'Desde 16:00', title: 'Extraescolares y ampliaciones', desc: 'Actividades extraescolares y opción de horario ampliado para las familias.' },
     ],
   },
   {
@@ -200,13 +200,13 @@ const DAY_IN_LIFE_DATA = [
     label: 'Primaria (6–11 años)',
     recommendedGrade: '1º Primaria',
     birthHint: 'Nacidos en 2016–2021',
-    tagline: 'ABP, gamificación, robótica, piscina en EF y ajedrez',
+    tagline: 'Jornada partida · Comedor propio y extraescolares',
     timeline: [
-      { hour: '07:00', title: 'Madrugadores (07:00–08:45)', desc: 'Acogida temprana y servicio de conciliación antes de la entrada.' },
-      { hour: '09:00', title: 'Mañana activa (09:00–12:30)', desc: 'Aprendizaje Basado en Proyectos (ABP), gamificación, inglés con auxiliares nativos y proyecto digital.' },
-      { hour: '12:30', title: 'Comedor y patio (12:30–14:15)', desc: 'Cocina propia diaria y convivencia supervisada en el patio.' },
-      { hour: '14:15', title: 'Tarde (14:15–16:15)', desc: 'Robótica, Ajedrez Educativo y piscina integrada en Educación Física.' },
-      { hour: '16:15', title: 'Extraescolares y ampliaciones', desc: 'Amplia oferta de actividades deportivas, culturales y horario ampliado.' },
+      { hour: '07:00 – 08:45', title: 'Madrugadores', desc: 'Servicio opcional de acogida temprana para facilitar la conciliación.' },
+      { hour: '09:00 – 12:30', title: 'Clases de mañana', desc: 'Bloque lectivo de mañana en Educación Primaria.' },
+      { hour: '12:30 – 14:15', title: 'Comedor y patio', desc: 'Comedor con cocina propia en el centro y tiempo de descanso.' },
+      { hour: '14:15 – 16:15', title: 'Clases de tarde', desc: 'Bloque lectivo de tarde hasta la salida de las 16:15.' },
+      { hour: 'Desde 16:15', title: 'Extraescolares y ampliaciones', desc: 'Oferta de actividades deportivas, culturales y horario ampliado.' },
     ],
   },
   {
@@ -214,13 +214,11 @@ const DAY_IN_LIFE_DATA = [
     label: 'ESO (12–15 años)',
     recommendedGrade: '1º ESO',
     birthHint: 'Nacidos en 2012–2015',
-    tagline: 'Aprendizaje-Servicio (ApS), Radio/Podcast, robótica y piscina',
+    tagline: 'Jornada continuada de mañana',
     timeline: [
-      { hour: '08:15', title: 'Jornada continuada', desc: 'Arranque con materias troncales, rigor académico y trabajo competencial.' },
-      { hour: '10:00', title: 'Robótica y Proyecto Digital', desc: 'Tecnología aplicada, laboratorios y competencia digital en el aula.' },
-      { hour: '11:30', title: 'Radio / Podcast y Piscina EF', desc: 'Expresión oral en nuestro estudio de radio/podcast y natación en Educación Física.' },
-      { hour: '12:45', title: 'ApS y Convivencia', desc: 'Proyectos de Aprendizaje-Servicio con compromiso social real e inglés con nativos.' },
-      { hour: '14:15', title: 'Orientación y Extraescolares', desc: 'Acompañamiento personalizado, deporte y comedor opcional.' },
+      { hour: '08:15 – 14:15', title: 'Jornada continuada', desc: 'Horario lectivo seguido de mañana en Educación Secundaria.' },
+      { hour: 'Mediodía', title: 'Comedor opcional', desc: 'Posibilidad de quedarse al comedor escolar con cocina propia.' },
+      { hour: 'Tarde', title: 'Extraescolares y deporte', desc: 'Actividades deportivas y complementarias al terminar las clases.' },
     ],
   },
   {
@@ -228,13 +226,11 @@ const DAY_IN_LIFE_DATA = [
     label: 'Bachillerato (16–18 años)',
     recommendedGrade: '1º Bachillerato',
     birthHint: 'Nacidos en 2010–2011',
-    tagline: 'Ciencias y Tecnología / Ciencias Sociales · 100% aprobados en EvAU',
+    tagline: 'Jornada continuada · Visitas individuales por correo',
     timeline: [
-      { hour: '08:15', title: 'Dos modalidades sólidas', desc: 'Ciencias y Tecnología y Humanidades y Ciencias Sociales.' },
-      { hour: '10:15', title: 'Preparación rigurosa EvAU', desc: 'Seguimiento cercano del profesorado con un 100% de aprobados en EvAU.' },
-      { hour: '11:45', title: 'Hermanamientos y Pastoral', desc: 'Proyectos de hermanamiento con etapas inferiores y formación en valores.' },
-      { hour: '12:45', title: 'Orientación Profesional', desc: 'Acompañamiento vocacional y universitario personalizado para cada alumno.' },
-      { hour: '14:15', title: 'Visitas 100% individuales', desc: 'Concertadas directamente por correo con coordinación de Bachillerato.' },
+      { hour: '08:15 – 14:15', title: 'Jornada continuada', desc: 'Horario lectivo de mañana en Ciencias y Tecnología o Ciencias Sociales.' },
+      { hour: 'Mediodía', title: 'Comedor opcional', desc: 'Servicio de comedor disponible para el alumnado que lo necesite.' },
+      { hour: 'A concertar', title: 'Visitas individuales', desc: 'Concertadas directamente escribiendo a coordinacion.bachillerato@sanbuenaventura.org.' },
     ],
   },
 ];
@@ -2502,7 +2498,7 @@ export default function App() {
               }`}
             >
               <button onClick={() => scrollToSection('dia-en-el-cole')} className="hover:text-amber-500 transition-colors">
-                Un Día Aquí
+                Horarios
               </button>
               <button onClick={() => scrollToSection('experiencia')} className="hover:text-amber-500 transition-colors">
                 Campus
@@ -2631,7 +2627,7 @@ export default function App() {
                       onClick={() => scrollToSection('dia-en-el-cole')}
                       className="w-full sm:w-auto bg-white/10 hover:bg-white/15 border border-white/20 text-white px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-2"
                     >
-                      <Compass size={18} className="text-amber-300" /> Vivir un día en el colegio
+                      <Clock size={18} className="text-amber-300" /> Ver horarios y conciliación
                     </button>
                   </div>
 
@@ -2659,19 +2655,19 @@ export default function App() {
             </div>
           </section>
 
-          {/* BLOQUE NUEVO: SIMULADOR "UN DÍA EN SAN BUENAVENTURA" (Swipe en móvil) */}
+          {/* BLOQUE HORARIOS Y CONCILIACIÓN */}
           <section id="dia-en-el-cole" className="py-12 sm:py-20 bg-white border-b border-slate-200/60">
             <div className="max-w-7xl mx-auto px-5 sm:px-6">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 sm:mb-10">
                 <div>
                   <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-600">
-                    Experiencia Interactiva
+                    Organización del día
                   </span>
                   <h3 className="text-2xl sm:text-4xl font-extrabold text-slate-950 mt-1.5">
-                    Así sería un día de tu hijo/a aquí
+                    Horarios y conciliación familiar
                   </h3>
                   <p className="text-slate-500 text-xs sm:text-base mt-1.5 max-w-xl">
-                    Elige su edad para descubrir cómo combinamos aprendizaje, deporte, idiomas y cuidado hora a hora.
+                    Consulta el horario real de cada etapa, el servicio de Madrugadores, el comedor y las extraescolares.
                   </p>
                 </div>
 
@@ -2710,7 +2706,11 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 no-scrollbar sm:grid sm:grid-cols-2 lg:grid-cols-5 sm:gap-4 sm:overflow-visible">
+                <div
+                  className={`flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible ${
+                    activeDay.timeline.length <= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'
+                  }`}
+                >
                   {activeDay.timeline.map((step, i) => (
                     <div
                       key={i}
@@ -2729,7 +2729,7 @@ export default function App() {
                   ))}
                 </div>
                 <p className="text-[11px] text-slate-400 font-semibold mt-2 sm:hidden text-right">
-                  Desliza para ver el horario →
+                  Desliza para ver todas las franjas →
                 </p>
               </div>
             </div>
@@ -3041,10 +3041,10 @@ export default function App() {
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
                 <div>
                   <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-600">
-                    90 minutos con nosotros
+                    La visita paso a paso
                   </span>
                   <h3 className="text-2xl sm:text-4xl font-extrabold text-slate-950 mt-1.5">
-                    Así será vuestra Jornada de Puertas Abiertas
+                    Qué haremos cuando vengáis a vernos
                   </h3>
                 </div>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -3067,29 +3067,29 @@ export default function App() {
                   {
                     step: '01',
                     time: "10'",
-                    title: 'Bienvenida',
-                    desc: 'Recepción por dirección y presentación cercana de nuestra identidad franciscana.',
+                    title: 'Os recibimos',
+                    desc: 'Os damos la bienvenida en el colegio y os contamos quiénes somos y cómo trabajamos en el día a día.',
                     icon: User,
                   },
                   {
                     step: '02',
                     time: "50'",
-                    title: 'Recorrido en Vivo',
-                    desc: 'Visita guiada por Piscina, Infantil, STEAM, Radio/TV, Comedor y patios.',
+                    title: 'Recorremos el colegio',
+                    desc: 'Visitamos las aulas de Infantil, la piscina, los patios, el comedor, el aula de robótica y la radio con el cole en marcha.',
                     icon: MapIcon,
                   },
                   {
                     step: '03',
                     time: "10'",
-                    title: 'Admisión Clara',
-                    desc: 'Explicación sencilla de plazos, baremo y documentación necesaria.',
+                    title: 'Solicitud de plaza',
+                    desc: 'Os contamos cómo funciona el proceso de admisión, las fechas clave y qué documentación hace falta, sin rodeos.',
                     icon: FileText,
                   },
                   {
                     step: '04',
                     time: "20'",
-                    title: 'Café y Dudas',
-                    desc: 'Charla distendida con profesores y coordinadores de cada etapa.',
+                    title: 'Un café y vuestras preguntas',
+                    desc: 'Nos sentamos con calma con dirección y los coordinadores para resolver cualquier duda que traigáis.',
                     icon: Coffee,
                   },
                 ].map((item) => {
