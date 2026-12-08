@@ -87,16 +87,19 @@ const INSTAGRAM_URL = 'https://www.instagram.com/cs_buenaventura/?hl=es';
 const LOGO_URL = 'https://i.ibb.co/FLS9ybLj/cropped-Colegio-1.png';
 const MICOLE_URL = 'https://www.micole.net/madrid/madrid/colegio-san-buenaventura';
 
-// Fechas oficiales 2027 (todas editables, cerrables o eliminables desde el Panel de Administración)
+// Fechas oficiales 2027 (Infantil y Primaria; todas editables, cerrables o eliminables desde el Panel de Administración)
 const DEFAULT_EI_EP_SLOTS = [
-  { id: 'def27_1', date: '2027-02-11', label: 'Jueves 11 de Febrero', times: ['09:10'], group: 'EI_EP', capacity: 15 },
-  { id: 'def27_2', date: '2027-02-17', label: 'Miércoles 17 de Febrero', times: ['14:20'], group: 'EI_EP', capacity: 15 },
-  { id: 'def27_3', date: '2027-02-23', label: 'Martes 23 de Febrero', times: ['09:10'], group: 'EI_EP', capacity: 15 },
-  { id: 'def27_4', date: '2027-02-26', label: 'Viernes 26 de Febrero', times: ['14:20'], group: 'EI_EP', capacity: 15 },
-  { id: 'def27_5', date: '2027-03-01', label: 'Lunes 01 de Marzo', times: ['14:20'], group: 'EI_EP', capacity: 15 },
-  { id: 'def27_6', date: '2027-03-03', label: 'Miércoles 03 de Marzo', times: ['09:10'], group: 'EI_EP', capacity: 15 },
+  { id: 'def27_1', date: '2027-02-11', label: 'Jueves 11 de Febrero', times: ['09:10'], group: 'EI_EP', capacity: 20 },
+  { id: 'def27_2', date: '2027-02-17', label: 'Miércoles 17 de Febrero', times: ['14:20'], group: 'EI_EP', capacity: 20 },
+  { id: 'def27_3', date: '2027-02-23', label: 'Martes 23 de Febrero', times: ['09:10'], group: 'EI_EP', capacity: 20 },
+  { id: 'def27_4', date: '2027-02-26', label: 'Viernes 26 de Febrero', times: ['14:20'], group: 'EI_EP', capacity: 20 },
+  { id: 'def27_5', date: '2027-03-01', label: 'Lunes 01 de Marzo', times: ['14:20'], group: 'EI_EP', capacity: 20 },
+  { id: 'def27_6', date: '2027-03-03', label: 'Miércoles 03 de Marzo', times: ['09:10'], group: 'EI_EP', capacity: 20 },
 ];
 const DEFAULT_ESO_SLOTS = [];
+
+const HIGH_DEMAND_THRESHOLD = 10;
+const DEFAULT_MAX_CAPACITY = 20;
 
 // Reseñas reales 5/5 verificadas online (citas literales con fuente oficial)
 const VERIFIED_REVIEWS = [
@@ -130,14 +133,9 @@ const VERIFIED_REVIEWS = [
   },
 ];
 
-const HIGH_DEMAND_THRESHOLD = 6;
-const DEFAULT_MAX_CAPACITY = 15;
-
-
-
 const DEFAULT_SETTINGS = {
   bannerText: 'Jornadas de Puertas Abiertas · Colegio San Buenaventura Madrid',
-  bannerHighlight: 'Próxima convocatoria en preparación',
+  bannerHighlight: 'Admisión 27-28: Del 3 al 17 de marzo',
   countdownDate: '',
   countdownTitle: 'Cuenta atrás para el inicio de admisión',
   emailProvider: 'webhook',
@@ -188,13 +186,13 @@ const DAY_IN_LIFE_DATA = [
     label: 'Infantil (3–5 años)',
     recommendedGrade: 'Infantil 3 años',
     birthHint: 'Nacidos en 2022–2024',
-    tagline: 'Aprender jugando en un entorno cálido y seguro',
+    tagline: 'EMAT, rincones, estimulación temprana y proyectos en familia',
     timeline: [
-      { hour: '07:30', title: 'Madrugadores con desayuno', desc: 'Acogida temprana para facilitar la conciliación familiar.' },
-      { hour: '09:00', title: 'Asamblea e Inglés temprano', desc: 'Rutinas, lenguaje oral e inmersión lúdica en inglés.' },
-      { hour: '10:30', title: 'Psicomotricidad y Piscina', desc: 'Desarrollo motor en aula propia y natación cubierta.' },
-      { hour: '12:30', title: 'Cocina propia en el centro', desc: 'Menús elaborados cada mañana adaptados a alergias.' },
-      { hour: '14:15', title: 'Talleres sensoriales y lectura', desc: 'Apresto manipulativo, música y pizarras digitales.' },
+      { hour: '07:00', title: 'Madrugadores (07:00–08:45)', desc: 'Acogida temprana con desayuno antes de la apertura de puertas a las 08:35.' },
+      { hour: '08:45', title: 'EMAT, Rincones y Proyectos', desc: 'Trabajo por proyectos con gran participación de las familias, bits enciclopédicos y robótica.' },
+      { hour: '10:30', title: 'Psicomotricidad vivencial e Inglés', desc: 'Estimulación temprana por movilidad, especialistas de inglés y auxiliares de conversación.' },
+      { hour: '12:15', title: 'Comedor con cocina propia (12:15–14:00)', desc: 'Menús elaborados cada mañana en el colegio adaptados a alergias.' },
+      { hour: '14:00', title: 'Pastoral, talleres y extraescolares (16:00)', desc: 'Hermanamientos e identidad personal hasta las 16:00, y después extraescolares y ampliaciones.' },
     ],
   },
   {
@@ -202,13 +200,13 @@ const DAY_IN_LIFE_DATA = [
     label: 'Primaria (6–11 años)',
     recommendedGrade: '1º Primaria',
     birthHint: 'Nacidos en 2016–2021',
-    tagline: 'Proyectos anuales, Ajedrez Educativo y bilingüismo BEDA',
+    tagline: 'ABP, gamificación, robótica, piscina en EF y ajedrez',
     timeline: [
-      { hour: '09:00', title: 'Proyectos ABP por curso', desc: 'Creación de cuentos (1º), El Huerto (2º), El Acuario (3º), universos literarios (4º-5º).' },
-      { hour: '10:45', title: 'Inglés BEDA con nativos', desc: 'Conversación real y preparación oficial Cambridge.' },
-      { hour: '12:15', title: 'Ajedrez, Radio y Piscina', desc: 'Lógica matemática, oratoria en radio escolar y deporte.' },
-      { hour: '13:00', title: 'Comedor y patio', desc: 'Alimentación equilibrada y convivencia supervisada.' },
-      { hour: '14:15', title: 'Cooperativo y Chromebooks', desc: 'Trabajo por roles y competencia digital desde 5º.' },
+      { hour: '07:00', title: 'Madrugadores (07:00–08:45)', desc: 'Acogida temprana y servicio de conciliación antes de la entrada.' },
+      { hour: '09:00', title: 'Mañana activa (09:00–12:30)', desc: 'Aprendizaje Basado en Proyectos (ABP), gamificación, inglés con auxiliares nativos y proyecto digital.' },
+      { hour: '12:30', title: 'Comedor y patio (12:30–14:15)', desc: 'Cocina propia diaria y convivencia supervisada en el patio.' },
+      { hour: '14:15', title: 'Tarde (14:15–16:15)', desc: 'Robótica, Ajedrez Educativo y piscina integrada en Educación Física.' },
+      { hour: '16:15', title: 'Extraescolares y ampliaciones', desc: 'Amplia oferta de actividades deportivas, culturales y horario ampliado.' },
     ],
   },
   {
@@ -216,13 +214,13 @@ const DAY_IN_LIFE_DATA = [
     label: 'ESO (12–15 años)',
     recommendedGrade: '1º ESO',
     birthHint: 'Nacidos en 2012–2015',
-    tagline: 'Pensamiento crítico, sensores en laboratorio y plató de TV',
+    tagline: 'Aprendizaje-Servicio (ApS), Radio/Podcast, robótica y piscina',
     timeline: [
-      { hour: '08:15', title: 'Jornada continuada', desc: 'Arranque con materias troncales y rutinas de pensamiento.' },
-      { hour: '10:00', title: 'Laboratorio STEAM y Ciencias', desc: 'Experimentación con sensores de pH, temperatura y conductividad.' },
-      { hour: '11:30', title: 'BEDA, VOSE y Erasmus+', desc: 'Inglés comunicativo con nativos, teatro y proyectos europeos.' },
-      { hour: '12:30', title: 'Radio Escolar y Plató TV', desc: 'Proyectos audiovisuales, streaming y expresión oral.' },
-      { hour: '14:15', title: 'Orientación y Extraescolares', desc: 'Acompañamiento psicopedagógico, deportes y comedor opcional.' },
+      { hour: '08:15', title: 'Jornada continuada', desc: 'Arranque con materias troncales, rigor académico y trabajo competencial.' },
+      { hour: '10:00', title: 'Robótica y Proyecto Digital', desc: 'Tecnología aplicada, laboratorios y competencia digital en el aula.' },
+      { hour: '11:30', title: 'Radio / Podcast y Piscina EF', desc: 'Expresión oral en nuestro estudio de radio/podcast y natación en Educación Física.' },
+      { hour: '12:45', title: 'ApS y Convivencia', desc: 'Proyectos de Aprendizaje-Servicio con compromiso social real e inglés con nativos.' },
+      { hour: '14:15', title: 'Orientación y Extraescolares', desc: 'Acompañamiento personalizado, deporte y comedor opcional.' },
     ],
   },
   {
@@ -230,13 +228,13 @@ const DAY_IN_LIFE_DATA = [
     label: 'Bachillerato (16–18 años)',
     recommendedGrade: '1º Bachillerato',
     birthHint: 'Nacidos en 2010–2011',
-    tagline: 'Las 4 modalidades oficiales y preparación rigurosa para EvAU',
+    tagline: 'Ciencias y Tecnología / Ciencias Sociales · 100% aprobados en EvAU',
     timeline: [
-      { hour: '08:15', title: 'Especialización por modalidad', desc: 'Ciencias/Tecnología, Humanidades/Sociales, Artes o General.' },
-      { hour: '10:15', title: 'Prácticas y Tecnología aplicada', desc: 'Laboratorios avanzados e integración del plató audiovisual.' },
-      { hour: '11:45', title: 'Inglés avanzado Cambridge', desc: 'Enfoque práctico BEDA hacia niveles B2/C1.' },
-      { hour: '12:45', title: 'Tutoría y Orientación EvAU', desc: 'Seguimiento individualizado y orientación universitaria.' },
-      { hour: '14:15', title: 'Autonomía y futuro', desc: 'Etapa sin uniforme con atención directa a cada alumno.' },
+      { hour: '08:15', title: 'Dos modalidades sólidas', desc: 'Ciencias y Tecnología y Humanidades y Ciencias Sociales.' },
+      { hour: '10:15', title: 'Preparación rigurosa EvAU', desc: 'Seguimiento cercano del profesorado con un 100% de aprobados en EvAU.' },
+      { hour: '11:45', title: 'Hermanamientos y Pastoral', desc: 'Proyectos de hermanamiento con etapas inferiores y formación en valores.' },
+      { hour: '12:45', title: 'Orientación Profesional', desc: 'Acompañamiento vocacional y universitario personalizado para cada alumno.' },
+      { hour: '14:15', title: 'Visitas 100% individuales', desc: 'Concertadas directamente por correo con coordinación de Bachillerato.' },
     ],
   },
 ];
@@ -244,11 +242,11 @@ const DAY_IN_LIFE_DATA = [
 const VISIT_INTEREST_TOPICS = [
   'Cocina propia y alergias',
   'Servicio de Madrugadores',
-  'Piscina cubierta',
-  'Programa BEDA / Cambridge',
-  'Proyecto STEAM y Chromebooks',
+  'Piscina en Educación Física',
+  'Inglés y auxiliares nativos',
+  'EMAT / ABP / Robótica',
   'Departamento de Orientación',
-  'Becas / Admisión',
+  'Admisión (3 al 17 de marzo)',
   'Vengo para varios hermanos',
 ];
 
@@ -257,33 +255,33 @@ const EDUCATIONAL_STAGES = [
     id: 'infantil',
     name: 'Ed. Infantil',
     ages: '3 a 6 años',
-    schedule: 'Jornada Partida · 8:45/9:00 a 12:15/12:30 y 14:00/14:15 a 16:00/16:15',
-    badge: 'Desarrollo integral y juego',
+    schedule: '08:45–12:15 y 14:00–16:00 · Puertas 08:35 · Madrugadores 07:00–08:45 · Extraescolares desde 16:00',
+    badge: 'EMAT, rincones y estimulación',
     color: 'from-emerald-600 to-teal-600',
     pillBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     icon: Baby,
     photo: driveImg('1i9ntnOInqsvFdalZa_O0nYdS-ZletCAz'),
     photoCaption: 'Infantil disfrutando al aire libre en el patio del colegio',
     defaultGrade: 'Infantil 3 años',
-    coordinator: 'Elena Díaz · coordinacion.infantil@sanbuenaventura.org',
+    coordinator: 'Elena Díaz (Coord. Infantil) · coordinacion.infantil@sanbuenaventura.org',
     summary:
-      'Construimos los cimientos de la autonomía, el lenguaje y la curiosidad científica en un entorno afectivo, seguro y estimulante.',
+      'Una pedagogía viva centrada en el trabajo basado en proyectos con mucha participación de las familias, respetando el ritmo y la curiosidad de cada niño.',
     highlights: [
       {
-        title: 'Apresto manipulativo y sensorial',
-        desc: 'Iniciación natural a la lectoescritura y al cálculo lógico a través de experiencias manipulativas.',
+        title: 'EMAT, Rincones y Proyectos en Familia',
+        desc: 'Matemáticas manipulativas (EMAT), trabajo por rincones y proyectos donde las familias participan activamente en el aula.',
       },
       {
-        title: 'Psicomotricidad y Natación propia',
-        desc: 'Aula específica de psicomotricidad, programa de desarrollo básico y piscina cubierta en horario escolar.',
+        title: 'Psicomotricidad vivencial y Estimulación temprana',
+        desc: 'Programas de movilidad, psicomotricidad vivencial y bits enciclopédicos para estimular el desarrollo neurológico y motor.',
       },
       {
-        title: 'Aulas digitales e inglés temprano',
-        desc: 'Pizarras digitales interactivas en cada aula e inmersión lúdica en inglés desde los 3 años.',
+        title: 'Robótica e Inglés con nativos',
+        desc: 'Iniciación a la robótica educativa y aprendizaje del inglés con profesorado especialista y auxiliares de conversación.',
       },
       {
-        title: 'Cuidado y conciliación familiar',
-        desc: 'Cocina propia con menús diarios adaptados a alergias y servicio de Madrugadores con desayuno.',
+        title: 'Pastoral, Hermanamientos e Identidad',
+        desc: 'Proyecto de pastoral que acompaña los hermanamientos, el desarrollo de la identidad personal y la apertura a la trascendencia.',
       },
     ],
   },
@@ -291,33 +289,33 @@ const EDUCATIONAL_STAGES = [
     id: 'primaria',
     name: 'Ed. Primaria',
     ages: '6 a 12 años',
-    schedule: 'Jornada Partida · 8:45/9:00 a 12:15/12:30 y 14:00/14:15 a 16:00/16:15',
-    badge: 'Proyectos y metodologías activas',
+    schedule: '09:00–12:30 y 14:15–16:15 · Madrugadores 07:00–08:45 · Extraescolares desde 16:15',
+    badge: 'ABP, gamificación y robótica',
     color: 'from-blue-600 to-indigo-600',
     pillBg: 'bg-blue-50 text-blue-800 border-blue-200',
     icon: BookOpen,
     photo: driveImg('1h1cPNVg3FFzJmkLeeV223rTuz0mXpJVY'),
-    photoCaption: 'Trabajo cooperativo y competencia digital en las aulas de Primaria',
+    photoCaption: 'Trabajo cooperativo y proyecto digital en las aulas de Primaria',
     defaultGrade: '1º Primaria',
-    coordinator: 'José Manuel Santos · primaria@sanbuenaventura.org',
+    coordinator: 'José Manuel Santos (Dir. Infantil y Primaria) · Rubén Recio (Coord.) · coordinacion.primaria@sanbuenaventura.org',
     summary:
-      'Consolidamos el hábito de estudio, el trabajo cooperativo y el pensamiento lógico mediante proyectos anuales que conectan todas las áreas.',
+      'Unimos motivación y solidez académica a través de metodologías activas, deporte diario y un acompañamiento cercano en cada curso.',
     highlights: [
       {
-        title: 'Aprendizaje Basado en Proyectos (ABP)',
-        desc: 'Un proyecto anual integrador por curso: creación de cuentos en 1º, El Huerto en 2º, El Acuario en 3º o universos literarios en 4º y 5º.',
+        title: 'ABP y Gamificación',
+        desc: 'Aprendizaje Basado en Proyectos y dinámicas de gamificación que despiertan el interés y conectan las materias.',
       },
       {
-        title: 'Ajedrez Educativo y Cooperativo',
-        desc: 'Ajedrez integrado para entrenar atención, memoria y lógica matemática, junto con aprendizaje cooperativo por roles.',
+        title: 'Robótica, Proyecto Digital y Ajedrez',
+        desc: 'Competencia digital progresiva, robótica educativa y Ajedrez para entrenar la lógica, la memoria y la concentración.',
       },
       {
-        title: 'Programa BEDA e inmersiones',
-        desc: 'Mayor carga horaria de inglés, auxiliares de conversación nativos y preparación para exámenes oficiales Cambridge.',
+        title: 'Piscina integrada en Educación Física',
+        desc: 'Natación dentro del horario escolar en nuestra piscina cubierta propia, fomentando hábitos saludables.',
       },
       {
-        title: 'Chromebooks y Radio Escolar',
-        desc: 'Introducción progresiva de Chromebooks desde 5º de Primaria y desarrollo de la oratoria en nuestra radio.',
+        title: 'Inglés con especialistas y nativos',
+        desc: 'Inmersión progresiva en lengua extranjera con profesorado especialista y auxiliares de conversación.',
       },
     ],
   },
@@ -325,33 +323,33 @@ const EDUCATIONAL_STAGES = [
     id: 'eso',
     name: 'Ed. Secundaria (ESO)',
     ages: '12 a 16 años',
-    schedule: 'Jornada Continuada · 8:15 a 14:15',
-    badge: 'Rigor académico y pensamiento crítico',
+    schedule: 'Jornada Continuada · 08:15 a 14:15',
+    badge: 'ApS, radio/podcast y robótica',
     color: 'from-indigo-700 to-violet-700',
     pillBg: 'bg-indigo-50 text-indigo-800 border-indigo-200',
     icon: School,
     photo: driveImg('1XL4Q9WKQoL1jTkRKR_hcs22CG24MtbYK'),
-    photoCaption: 'Acompañamiento cercano y metodologías activas en Secundaria',
+    photoCaption: 'Acompañamiento cercano y proyectos reales en Secundaria',
     defaultGrade: '1º ESO',
-    coordinator: 'Luis F. Redruello · secundaria@sanbuenaventura.org',
+    coordinator: 'Luis F. Redruello (Dir. Secundaria y Bachillerato) · secundaria@sanbuenaventura.org',
     summary:
-      'Acompañamos la madurez académica y personal del adolescente combinando exigencia, destrezas de pensamiento y tecnología aplicada.',
+      'Acompañamos la madurez académica y humana del alumnado combinando compromiso social, comunicación, tecnología y deporte.',
     highlights: [
       {
-        title: 'Destrezas de Pensamiento y ABP',
-        desc: 'Combinamos enseñanza estructurada con proyectos transversales (como El Señor de los Anillos en 1º ESO) y rutinas de pensamiento.',
+        title: 'Aprendizaje-Servicio (ApS)',
+        desc: 'Proyectos solidarios reales donde el alumnado aprende aplicando sus conocimientos al servicio de la comunidad.',
       },
       {
-        title: 'Laboratorios STEAM y Plató Audiovisual',
-        desc: 'Chromebooks en el aula, sensores digitales en ciencias (pH, conductividad, temperatura) y estudio de radio y TV/streaming.',
+        title: 'Proyecto de Radio y Podcast',
+        desc: 'Estudio propio de radio escolar para potenciar la oratoria, el pensamiento crítico y la comunicación audiovisual.',
       },
       {
-        title: 'Inglés BEDA y Proyectos Erasmus+',
-        desc: 'Profesorado nativo, teatro en inglés, cine en versión original (VOSE) y apertura internacional europea.',
+        title: 'Robótica y Piscina en EF',
+        desc: 'Continuidad de la robótica aplicada en el aula y práctica deportiva en nuestra piscina cubierta.',
       },
       {
-        title: 'Orientación e Inclusión real',
-        desc: 'Departamento de Orientación cercano para adaptaciones, seguimiento del talento y orientación académica.',
+        title: 'Orientación y acompañamiento cercano',
+        desc: 'Seguimiento académico y personal individualizado con el equipo docente y el Departamento de Orientación.',
       },
     ],
   },
@@ -359,33 +357,33 @@ const EDUCATIONAL_STAGES = [
     id: 'bachillerato',
     name: 'Bachillerato',
     ages: '16 a 18 años',
-    schedule: 'Jornada Continuada · 8:15 a 14:15 (Visitas Individuales)',
-    badge: 'Especialización y acceso EvAU',
+    schedule: 'Jornada Continuada · 08:15 a 14:15 · Visitas 100% individuales por correo',
+    badge: '100% aprobados en EvAU',
     color: 'from-amber-600 to-orange-600',
     pillBg: 'bg-amber-50 text-amber-800 border-amber-200',
     icon: GraduationCap,
     photo: driveImg('1-2JAttS0y_nNmL9nM3mkNHLEJ3QAta2c'),
     photoCaption: 'Prácticas científicas en el laboratorio de Bachillerato',
     defaultGrade: '1º Bachillerato',
-    coordinator: 'Philippe Saint-Nard · coordinacion.bachillerato@sanbuenaventura.org',
+    coordinator: 'Philippe Saint-Nard (Coord.) · coordinacion.bachillerato@sanbuenaventura.org',
     summary:
-      'Preparación rigurosa y personalizada para la EvAU y los estudios superiores, con cuatro modalidades y acompañamiento vocacional continuo.',
+      'Excelencia académica demostrada con un 100% de aprobados en EvAU, acompañamiento vocacional continuo y visitas completamente individuales.',
     highlights: [
       {
-        title: 'Las 4 Modalidades Oficiales',
-        desc: 'Ciencias y Tecnología, Humanidades y Ciencias Sociales, Artes (Plásticas/Imagen/Diseño y Música/Escénicas) y Bachillerato General.',
+        title: 'Ciencias y Tecnología · Ciencias Sociales',
+        desc: 'Impartimos las modalidades de Ciencias y Tecnología y Humanidades y Ciencias Sociales con seguimiento cercano.',
       },
       {
-        title: 'Orientación Universitaria Individualizada',
-        desc: 'Seguimiento académico cercano por el profesorado y orientación vocacional adaptada a cada itinerario.',
+        title: '100% de aprobados en la EvAU',
+        desc: 'Preparación rigurosa y personalizada orientada al acceso universitario y a los estudios superiores.',
       },
       {
-        title: 'Tecnología y Producción Audiovisual',
-        desc: 'Proyectos avanzados integrando el plató de televisión y radio del colegio en las materias tecnológicas.',
+        title: 'Hermanamientos y Orientación Profesional',
+        desc: 'Proyectos de hermanamiento entre etapas y orientación profesional y universitaria adaptada a cada alumno.',
       },
       {
-        title: 'Certificación BEDA y Entrevistas',
-        desc: 'Inglés comunicativo orientado a Cambridge y visitas individuales personalizadas para las familias (sin uniforme).',
+        title: 'Visitas individuales por correo',
+        desc: 'Las entrevistas de Bachillerato se conciertan directamente escribiendo a coordinacion.bachillerato@sanbuenaventura.org.',
       },
     ],
   },
@@ -512,23 +510,31 @@ const STAGE_CONTACTS = [
   {
     stage: 'Infantil',
     name: 'Elena Díaz',
-    role: 'Coordinadora',
+    role: 'Coordinadora de Infantil',
     email: 'coordinacion.infantil@sanbuenaventura.org',
     Icon: Baby,
     color: 'text-emerald-600 bg-emerald-50 border-emerald-100',
   },
   {
-    stage: 'Primaria',
+    stage: 'Infantil y Primaria',
     name: 'José Manuel Santos',
-    role: 'Director Pedagógico',
+    role: 'Director de Infantil y Primaria',
     email: 'primaria@sanbuenaventura.org',
     Icon: BookOpen,
     color: 'text-blue-600 bg-blue-50 border-blue-100',
   },
   {
-    stage: 'Secundaria',
+    stage: 'Primaria',
+    name: 'Rubén Recio',
+    role: 'Coordinador de Primaria',
+    email: 'coordinacion.primaria@sanbuenaventura.org',
+    Icon: BookOpen,
+    color: 'text-sky-600 bg-sky-50 border-sky-100',
+  },
+  {
+    stage: 'Secundaria y Bachillerato',
     name: 'Luis F. Redruello',
-    role: 'Director Pedagógico',
+    role: 'Director de Secundaria y Bachillerato',
     email: 'secundaria@sanbuenaventura.org',
     Icon: School,
     color: 'text-indigo-600 bg-indigo-50 border-indigo-100',
@@ -536,7 +542,7 @@ const STAGE_CONTACTS = [
   {
     stage: 'Bachillerato',
     name: 'Philippe Saint-Nard',
-    role: 'Coordinador',
+    role: 'Coordinador de Bachillerato',
     email: 'coordinacion.bachillerato@sanbuenaventura.org',
     Icon: GraduationCap,
     color: 'text-violet-600 bg-violet-50 border-violet-100',
@@ -3284,7 +3290,13 @@ export default function App() {
                     <div className="p-3.5 rounded-xl bg-amber-400/15 border border-amber-400/30 text-xs text-amber-100 flex items-start gap-2.5">
                       <GraduationCap size={18} className="text-amber-300 shrink-0 mt-0.5" />
                       <div>
-                        <strong className="text-white">Bachillerato:</strong> visitas individuales personalizadas durante todo el curso.
+                        <strong className="text-white">Bachillerato (Ciencias y Tecnología / Ciencias Sociales):</strong> visitas 100% individuales concertadas por correo en{' '}
+                        <a
+                          href="mailto:coordinacion.bachillerato@sanbuenaventura.org?subject=Solicitud%20visita%20individual%20Bachillerato"
+                          className="underline font-bold text-amber-300"
+                        >
+                          coordinacion.bachillerato@sanbuenaventura.org
+                        </a>.
                       </div>
                     </div>
                   </div>
@@ -3438,11 +3450,26 @@ export default function App() {
                       </div>
 
                       {formData.interestedGrade && isBachillerato && (
-                        <div className="p-4 bg-indigo-50 rounded-2xl border border-indigo-100 flex items-start gap-3 text-xs text-indigo-950">
-                          <GraduationCap size={20} className="text-indigo-700 shrink-0 mt-0.5" />
-                          <div>
-                            <strong>Visita Personalizada de Bachillerato:</strong> completa el registro y nos pondremos en contacto contigo para acordar día y hora.
+                        <div className="p-5 bg-indigo-50 rounded-2xl border border-indigo-200 space-y-3 text-xs text-indigo-950">
+                          <div className="flex items-start gap-3">
+                            <GraduationCap size={22} className="text-indigo-700 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="text-sm block mb-1">
+                                Visitas de Bachillerato (concertadas por correo)
+                              </strong>
+                              En Bachillerato (modalidades de <strong>Ciencias y Tecnología</strong> y <strong>Ciencias Sociales</strong>, con un <strong>100% de aprobados en EvAU</strong>) realizamos visitas completamente individuales que no se reservan por formulario, sino directamente con coordinación.
+                            </div>
                           </div>
+                          <a
+                            href={`mailto:coordinacion.bachillerato@sanbuenaventura.org?subject=${encodeURIComponent(
+                              `Solicitud visita individual Bachillerato - ${formData.childName || 'Familia'}`
+                            )}&body=${encodeURIComponent(
+                              `Hola Philippe,\n\nSomos la familia ${formData.parentName || ''} y nos gustaría concertar una visita individual para conocer ${formData.interestedGrade}.\nTeléfono de contacto: ${formData.phone || ''}\n\nUn saludo.`
+                            )}`}
+                            className="w-full py-3 px-4 bg-indigo-950 hover:bg-indigo-900 text-white rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition-colors"
+                          >
+                            <Mail size={15} /> Escribir a coordinacion.bachillerato@sanbuenaventura.org
+                          </a>
                         </div>
                       )}
 
@@ -3610,12 +3637,14 @@ export default function App() {
 
                       <button
                         type="submit"
-                        disabled={loading}
-                        className="w-full bg-indigo-950 hover:bg-indigo-900 text-white px-7 py-4 rounded-xl font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                        disabled={loading || isBachillerato}
+                        className="w-full bg-indigo-950 hover:bg-indigo-900 text-white px-7 py-4 rounded-xl font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Send size={15} />
                         {loading
                           ? 'Confirmando...'
+                          : isBachillerato
+                          ? 'Concertar Bachillerato por correo arriba'
                           : isWaitlistMode
                           ? 'Unirme a Lista Prioritaria'
                           : 'Confirmar Inscripción'}
@@ -3805,8 +3834,12 @@ export default function App() {
                 <div className="space-y-3">
                   {[
                     {
+                      q: '¿Cuándo es el periodo oficial de admisión para el curso 2027-2028?',
+                      a: 'El plazo oficial de presentación de solicitudes en la Comunidad de Madrid para el curso 2027-2028 es del 3 al 17 de marzo de 2027 (ambos inclusive). Durante la visita os explicaremos todo el proceso paso a paso.',
+                    },
+                    {
                       q: '¿Cuáles son los horarios lectivos y servicios de conciliación?',
-                      a: 'Infantil y Primaria tienen jornada partida (8:45/9:00 a 12:15/12:30 y 14:00/14:15 a 16:00/16:15). ESO y Bachillerato tienen jornada continuada (8:15 a 14:15). Disponemos de servicio de Madrugadores con desayuno y cocina propia diaria.',
+                      a: 'Infantil: apertura de puertas a las 08:35, clases de 08:45 a 12:15 y de 14:00 a 16:00 (comedor de 12:15 a 14:00). Primaria: de 09:00 a 12:30 y de 14:15 a 16:15. Disponemos de Madrugadores de 07:00 a 08:45, cocina propia diaria y extraescolares/ampliaciones de horario a partir de la salida. ESO y Bachillerato: jornada continuada de 08:15 a 14:15.',
                     },
                     {
                       q: '¿Cómo trabajáis el inglés (Programa BEDA)?',
