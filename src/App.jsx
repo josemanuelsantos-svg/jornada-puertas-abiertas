@@ -85,10 +85,50 @@ const verifyAdminKeyHash = async (plainText) => {
 };
 const INSTAGRAM_URL = 'https://www.instagram.com/cs_buenaventura/?hl=es';
 const LOGO_URL = 'https://i.ibb.co/FLS9ybLj/cropped-Colegio-1.png';
+const MICOLE_URL = 'https://www.micole.net/madrid/madrid/colegio-san-buenaventura';
 
-// Sin fechas predefinidas: todas se crean y gestionan desde el Panel de Control
-const DEFAULT_EI_EP_SLOTS = [];
+// Fechas oficiales 2027 (todas editables, cerrables o eliminables desde el Panel de Administración)
+const DEFAULT_EI_EP_SLOTS = [
+  { id: 'def27_1', date: '2027-02-11', label: 'Jueves 11 de Febrero', times: ['09:10'], group: 'EI_EP', capacity: 15 },
+  { id: 'def27_2', date: '2027-02-17', label: 'Miércoles 17 de Febrero', times: ['14:20'], group: 'EI_EP', capacity: 15 },
+  { id: 'def27_3', date: '2027-02-23', label: 'Martes 23 de Febrero', times: ['09:10'], group: 'EI_EP', capacity: 15 },
+  { id: 'def27_4', date: '2027-02-26', label: 'Viernes 26 de Febrero', times: ['14:20'], group: 'EI_EP', capacity: 15 },
+  { id: 'def27_5', date: '2027-03-01', label: 'Lunes 01 de Marzo', times: ['14:20'], group: 'EI_EP', capacity: 15 },
+  { id: 'def27_6', date: '2027-03-03', label: 'Miércoles 03 de Marzo', times: ['09:10'], group: 'EI_EP', capacity: 15 },
+];
 const DEFAULT_ESO_SLOTS = [];
+
+// Reseñas reales 5/5 verificadas online (citas literales con fuente oficial)
+const VERIFIED_REVIEWS = [
+  {
+    author: 'P. P.',
+    rating: 5,
+    source: 'Google Review · Micole',
+    url: MICOLE_URL,
+    text: 'Cada día resulta más evidente que los franciscanos conventuales están haciendo una labor memorable en Batán. Es un colegio de referencia para todo Madrid. Siendo tan grande no deja de tener un ambiente cercano y familiar. Se preocupan por cada alumno con una sinceridad y una delicadeza ejemplares. Absolutamente recomendable.',
+  },
+  {
+    author: 'M. M.',
+    rating: 5,
+    source: 'Google Review · Micole',
+    url: MICOLE_URL,
+    text: 'Solo tengo buenas palabras para el colegio. Mi hija mayor ya terminó pero guarda maravillosos recuerdos. Con mi hija pequeña, estudiante de ESO, el apoyo de todo el profesorado ha sido increíble. Han conseguido que se sintiera motivada y arropada en momentos muy complicados. Hemos recibido un trato personal magnífico.',
+  },
+  {
+    author: 'F. C.',
+    rating: 5,
+    source: 'Google Review · Micole',
+    url: MICOLE_URL,
+    text: 'Fantástico colegio, trato espectacular a los alumnos, ambiente increíble, gran nivel como se puede ver en la nota de selectividad. Trabajo por proyectos, gran nivel en competencia digital. ¡El mejor colegio de la zona!',
+  },
+  {
+    author: 'R. G. T.',
+    rating: 5,
+    source: 'Google Review · Micole',
+    url: MICOLE_URL,
+    text: 'Estudié en este colegio y ahora mis hijas también acuden a él y hasta ahora estoy muy satisfecho con la formación que están recibiendo. Además, la variedad de actividades extraescolares y las instalaciones son muy buenas.',
+  },
+];
 
 const HIGH_DEMAND_THRESHOLD = 6;
 const DEFAULT_MAX_CAPACITY = 15;
@@ -793,6 +833,9 @@ export default function App() {
   const [newSlotLabel, setNewSlotLabel] = useState('');
   const [newSlotGroup, setNewSlotGroup] = useState('EI_EP');
   const [newSlotCapacity, setNewSlotCapacity] = useState(15);
+  const [editingSlotId, setEditingSlotId] = useState(null);
+  const [slotOverrides, setSlotOverrides] = useState({});
+  const [hiddenDefaultSlots, setHiddenDefaultSlots] = useState({});
 
   const [settingsDraft, setSettingsDraft] = useState(DEFAULT_SETTINGS);
   const [testingEmail, setTestingEmail] = useState(false);
@@ -820,13 +863,16 @@ export default function App() {
   }, [isAdminSession, publicOccupancy, registrations]);
 
   const displaySlots = useMemo(() => {
-    const combined = [...DEFAULT_EI_EP_SLOTS, ...DEFAULT_ESO_SLOTS, ...availableSlots];
+    const activeDefaults = [...DEFAULT_EI_EP_SLOTS, ...DEFAULT_ESO_SLOTS]
+      .filter((s) => !hiddenDefaultSlots[s.id])
+      .map((s) => (slotOverrides[s.id] ? { ...s, ...slotOverrides[s.id], id: s.id } : s));
+    const combined = [...activeDefaults, ...availableSlots];
     return combined.sort((a, b) => {
       if (a.date < b.date) return -1;
       if (a.date > b.date) return 1;
       return (a.times?.[0] || '').localeCompare(b.times?.[0] || '');
     });
-  }, [availableSlots]);
+  }, [availableSlots, hiddenDefaultSlots, slotOverrides]);
 
   const slotsEI_EP = useMemo(() => displaySlots.filter((s) => s.group === 'EI_EP'), [displaySlots]);
   const slotsESO = useMemo(() => displaySlots.filter((s) => s.group === 'ESO'), [displaySlots]);
@@ -937,18 +983,25 @@ export default function App() {
       query(getPublicDataRef(CONFIG_COLLECTION_NAME)),
       (snap) => {
         const config = {};
+        const overrides = {};
+        const hidden = {};
         snap.docs.forEach((d) => {
+          const data = d.data();
           if (d.id === SETTINGS_DOC_ID) {
-            const loaded = { ...DEFAULT_SETTINGS, ...d.data() };
+            const loaded = { ...DEFAULT_SETTINGS, ...data };
             setSiteSettings(loaded);
             setSettingsDraft(loaded);
           } else if (d.id === OCCUPANCY_DOC_ID) {
-            setPublicOccupancy((d.data().counts || {}));
+            setPublicOccupancy(data.counts || {});
           } else {
-            config[d.id] = d.data().isOpen;
+            if (data.isOpen !== undefined) config[d.id] = data.isOpen;
+            if (data.hidden) hidden[d.id] = true;
+            if (data.override) overrides[d.id] = data.override;
           }
         });
         setSlotStatus(config);
+        setHiddenDefaultSlots(hidden);
+        setSlotOverrides(overrides);
         setLoading(false);
       },
       (error) => {
@@ -1542,6 +1595,24 @@ export default function App() {
     if (autoLabel) setNewSlotLabel(autoLabel);
   };
 
+  const startEditSlot = (slot) => {
+    setEditingSlotId(slot.id);
+    setNewSlotDate(slot.date || '');
+    setNewSlotTime((slot.times || []).join(', '));
+    setNewSlotLabel(slot.label || '');
+    setNewSlotGroup(slot.group || 'EI_EP');
+    setNewSlotCapacity(slot.capacity || DEFAULT_MAX_CAPACITY);
+  };
+
+  const cancelEditSlot = () => {
+    setEditingSlotId(null);
+    setNewSlotDate('');
+    setNewSlotTime('09:10');
+    setNewSlotLabel('');
+    setNewSlotGroup('EI_EP');
+    setNewSlotCapacity(15);
+  };
+
   const handleAddSlot = async (e) => {
     e.preventDefault();
     if (!newSlotDate || !newSlotTime || !newSlotLabel) return;
@@ -1550,26 +1621,51 @@ export default function App() {
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean);
-      await addDoc(getPublicDataRef(SLOTS_COLLECTION_NAME), {
+      const slotPayload = {
         date: newSlotDate,
         times: parsedTimes.length > 0 ? parsedTimes : [newSlotTime],
         label: newSlotLabel,
         group: newSlotGroup,
         capacity: Number(newSlotCapacity) || DEFAULT_MAX_CAPACITY,
-      });
-      setNewSlotDate('');
-      setNewSlotLabel('');
-      showToast('Fecha publicada correctamente', 'success');
+      };
+
+      if (editingSlotId) {
+        if (String(editingSlotId).startsWith('def27_')) {
+          await setDoc(
+            getPublicDocRef(CONFIG_COLLECTION_NAME, editingSlotId),
+            { override: slotPayload },
+            { merge: true }
+          );
+        } else {
+          await updateDoc(getPublicDocRef(SLOTS_COLLECTION_NAME, editingSlotId), slotPayload);
+        }
+        cancelEditSlot();
+        showToast('Fecha actualizada correctamente', 'success');
+      } else {
+        await addDoc(getPublicDataRef(SLOTS_COLLECTION_NAME), slotPayload);
+        setNewSlotDate('');
+        setNewSlotLabel('');
+        showToast('Fecha publicada correctamente', 'success');
+      }
     } catch (err) {
       console.error(err);
-      showToast('Error al añadir la fecha', 'error');
+      showToast('Error al guardar la fecha', 'error');
     }
   };
 
   const handleDeleteSlot = async (id) => {
     if (!confirm('¿Eliminar esta fecha de Jornada de Puertas Abiertas?')) return;
     try {
-      await deleteDoc(getPublicDocRef(SLOTS_COLLECTION_NAME, id));
+      if (String(id).startsWith('def27_')) {
+        await setDoc(
+          getPublicDocRef(CONFIG_COLLECTION_NAME, id),
+          { hidden: true },
+          { merge: true }
+        );
+      } else {
+        await deleteDoc(getPublicDocRef(SLOTS_COLLECTION_NAME, id));
+      }
+      if (editingSlotId === id) cancelEditSlot();
       showToast('Fecha eliminada', 'info');
     } catch (err) {
       console.error(err);
@@ -3052,6 +3148,60 @@ export default function App() {
                   })}
                 </div>
               </div>
+              {/* Reseñas verificadas online con cita y fuente */}
+              <div className="mt-10 sm:mt-14">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-600">
+                      Opiniones Reales Online
+                    </span>
+                    <h4 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mt-1">
+                      Lo que cuentan familias y antiguos alumnos
+                    </h4>
+                  </div>
+                  <a
+                    href={MICOLE_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs font-bold text-indigo-800 hover:text-amber-600 inline-flex items-center gap-1 self-start sm:self-auto"
+                  >
+                    Ver ficha en Micole <ArrowUpRight size={14} />
+                  </a>
+                </div>
+                <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar md:grid md:grid-cols-2 lg:grid-cols-4 md:overflow-visible">
+                  {VERIFIED_REVIEWS.map((rev, idx) => (
+                    <article
+                      key={idx}
+                      className="min-w-[82vw] sm:min-w-[320px] md:min-w-0 snap-center shrink-0 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex text-amber-400">
+                            {[...Array(rev.rating)].map((_, i) => (
+                              <Star key={i} fill="currentColor" size={14} />
+                            ))}
+                          </div>
+                          <span className="text-[10px] font-bold text-slate-400">5 / 5</span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed italic mb-4">
+                          "{rev.text}"
+                        </p>
+                      </div>
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-extrabold text-slate-900">{rev.author}</span>
+                        <a
+                          href={rev.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-bold text-indigo-700 hover:underline truncate"
+                        >
+                          {rev.source}
+                        </a>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -4155,12 +4305,23 @@ export default function App() {
                     />
                   </div>
                 </div>
-                <button
-                  type="submit"
-                  className="bg-indigo-950 hover:bg-indigo-900 text-white py-2.5 px-4 rounded-xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors"
-                >
-                  <PlusCircle size={18} /> Publicar
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="flex-1 bg-indigo-950 hover:bg-indigo-900 text-white py-2.5 px-4 rounded-xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <PlusCircle size={18} /> {editingSlotId ? 'Guardar' : 'Publicar'}
+                  </button>
+                  {editingSlotId && (
+                    <button
+                      type="button"
+                      onClick={cancelEditSlot}
+                      className="px-3 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold text-xs"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </div>
               </form>
 
               {displaySlots.length === 0 ? (
@@ -4179,7 +4340,11 @@ export default function App() {
                       <div
                         key={slot.id}
                         className={`p-4 border rounded-2xl flex justify-between items-center transition-colors ${
-                          isClosed ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-slate-200'
+                          editingSlotId === slot.id
+                            ? 'bg-indigo-50 border-indigo-400 ring-2 ring-indigo-200'
+                            : isClosed
+                            ? 'bg-rose-50/40 border-rose-200'
+                            : 'bg-white border-slate-200'
                         }`}
                       >
                         <div>
@@ -4194,7 +4359,14 @@ export default function App() {
                             <span>Aforo: {slot.capacity || DEFAULT_MAX_CAPACITY}</span>
                           </div>
                         </div>
-                        <div className="flex gap-1.5">
+                        <div className="flex gap-1">
+                          <button
+                            onClick={() => startEditSlot(slot)}
+                            className="text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 p-2 rounded-lg transition-colors"
+                            title="Editar fecha"
+                          >
+                            <SlidersHorizontal size={16} />
+                          </button>
                           <button
                             onClick={() => toggleSlotStatus(slot.id, slotStatus[slot.id])}
                             className={`p-2 rounded-lg transition-colors ${
