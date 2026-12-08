@@ -759,7 +759,7 @@ const CountdownTimer = ({ targetDate, title }) => {
         {Object.entries(timeLeft).map(([interval, val]) => (
           <div
             key={interval}
-            className="flex flex-col items-center bg-white/10 backdrop-blur-md rounded-xl px-3 py-2 min-w-[58px] border border-white/15"
+            className="flex flex-col items-center bg-white/15 rounded-xl px-3 py-2 min-w-[58px] border border-white/15"
           >
             <span className="text-lg font-extrabold text-white tabular-nums">
               {String(val).padStart(2, '0')}
@@ -773,6 +773,61 @@ const CountdownTimer = ({ targetDate, title }) => {
     </div>
   );
 };
+
+const HeroSpotlightCard = React.memo(() => {
+  const [idx, setIdx] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIdx((prev) => (prev + 1) % HERO_SPOTLIGHTS.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, []);
+  const active = HERO_SPOTLIGHTS[idx];
+  const Icon = active.icon;
+
+  return (
+    <div className="bg-white/10 rounded-[1.75rem] sm:rounded-[2rem] p-2.5 sm:p-3 border border-white/20 shadow-2xl">
+      <div className="relative h-52 sm:h-80 rounded-[1.35rem] sm:rounded-[1.5rem] overflow-hidden">
+        <img
+          src={active.img}
+          alt={active.title}
+          decoding="async"
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
+        <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 text-[11px] font-bold text-amber-300 border border-white/15">
+          <Icon size={13} />
+          {active.tag}
+        </div>
+        <div className="absolute bottom-5 left-5 right-5">
+          <h3 className="text-xl font-extrabold text-white leading-snug">
+            {active.title}
+          </h3>
+          <p className="text-xs text-slate-200 mt-1 leading-relaxed">
+            {active.desc}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-4 gap-2 mt-3">
+        {HERO_SPOTLIGHTS.map((spot, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setIdx(i)}
+            className={`rounded-xl p-2 text-center transition-colors border ${
+              idx === i
+                ? 'bg-amber-400 text-indigo-950 border-amber-300 font-extrabold'
+                : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 font-semibold'
+            }`}
+          >
+            <div className="text-[10px] truncate">{spot.tag.split(' ')[0]}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+});
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -793,7 +848,6 @@ export default function App() {
   const [galleryFilter, setGalleryFilter] = useState('Todas');
   const [activeStageIdx, setActiveStageIdx] = useState(0);
   const [activeDayIdx, setActiveDayIdx] = useState(0);
-  const [heroSpotIdx, setHeroSpotIdx] = useState(0);
   const [selectedTopics, setSelectedTopics] = useState([]);
   const [qrFailed, setQrFailed] = useState(false);
 
@@ -914,19 +968,18 @@ export default function App() {
   }, [galleryFilter]);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setHeroSpotIdx((prev) => (prev + 1) % HERO_SPOTLIGHTS.length);
-    }, 5500);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [view]);
 
   useEffect(() => {
     let rafId = 0;
     let lastScrolled = window.scrollY > 24;
+    let cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+
+    const recomputeMaxScroll = () => {
+      cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    };
+
     const updateScroll = () => {
       rafId = 0;
       const y = window.scrollY;
@@ -936,8 +989,7 @@ export default function App() {
         setScrolled(isNowScrolled);
       }
       if (progressBarRef.current) {
-        const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-        const ratio = totalHeight > 0 ? Math.min(1, Math.max(0, y / totalHeight)) : 0;
+        const ratio = Math.min(1, Math.max(0, y / cachedMaxScroll));
         progressBarRef.current.style.transform = `scaleX(${ratio})`;
       }
     };
@@ -945,8 +997,12 @@ export default function App() {
       if (!rafId) rafId = window.requestAnimationFrame(updateScroll);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', recomputeMaxScroll, { passive: true });
+    const settleTimer = setTimeout(recomputeMaxScroll, 1200);
     return () => {
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', recomputeMaxScroll);
+      clearTimeout(settleTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);
@@ -2125,8 +2181,6 @@ export default function App() {
   const activeStage = EDUCATIONAL_STAGES[activeStageIdx];
   const ActiveStageIcon = activeStage.icon;
   const activeDay = DAY_IN_LIFE_DATA[activeDayIdx];
-  const activeHeroSpot = HERO_SPOTLIGHTS[heroSpotIdx];
-  const HeroSpotIcon = activeHeroSpot.icon;
 
   if (!user && loading) {
     return (
@@ -2142,24 +2196,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f7f4] font-sans text-slate-800 selection:bg-amber-200/70 selection:text-indigo-950 flex flex-col overflow-x-clip">
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-        body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
-        .font-serif-display { font-family: 'Fraunces', Georgia, serif; }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
-        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-fade-in { animation: fade-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        @keyframes slow-zoom { from { transform: scale(1.02); } to { transform: scale(1.1); } }
-        .animate-slow-zoom { animation: slow-zoom 14s ease-in-out infinite alternate; }
-        @media print {
-          .no-print { display: none !important; }
-          .print-only-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
-        }
-      `}</style>
-
+    <div className="min-h-screen bg-[#f8f7f4] font-sans text-slate-800 selection:bg-amber-200/70 selection:text-indigo-950 flex flex-col">
       {/* Barra de progreso de lectura superior (GPU scaleX, sin re-renders en scroll) */}
       <div
         ref={progressBarRef}
@@ -2542,8 +2579,8 @@ export default function App() {
           {/* HERO EDITORIAL INMERSIVO */}
           <section className="relative bg-slate-950 text-white overflow-hidden">
             <div
-              className="absolute inset-0 bg-cover bg-center opacity-25 transition-opacity duration-700"
-              style={{ backgroundImage: `url(${activeHeroSpot.img})` }}
+              className="absolute inset-0 bg-cover bg-center opacity-25"
+              style={{ backgroundImage: `url(${HERO_SPOTLIGHTS[0].img})` }}
             />
             <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-indigo-950/75" />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/40" />
@@ -2616,45 +2653,7 @@ export default function App() {
 
                 {/* Tarjeta Interactiva "Vistazo al Campus" */}
                 <div className="lg:col-span-5 min-w-0">
-                  <div className="bg-white/10 rounded-[1.75rem] sm:rounded-[2rem] p-2.5 sm:p-3 border border-white/20 shadow-2xl">
-                    <div className="relative h-52 sm:h-80 rounded-[1.35rem] sm:rounded-[1.5rem] overflow-hidden">
-                      <img
-                        src={activeHeroSpot.img}
-                        alt={activeHeroSpot.title}
-                        className="w-full h-full object-cover transition-all duration-700"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
-                      <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-[11px] font-bold text-amber-300 border border-white/15">
-                        <HeroSpotIcon size={13} />
-                        {activeHeroSpot.tag}
-                      </div>
-                      <div className="absolute bottom-5 left-5 right-5">
-                        <h3 className="text-xl font-extrabold text-white leading-snug">
-                          {activeHeroSpot.title}
-                        </h3>
-                        <p className="text-xs text-slate-200 mt-1 leading-relaxed">
-                          {activeHeroSpot.desc}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-2 mt-3">
-                      {HERO_SPOTLIGHTS.map((spot, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setHeroSpotIdx(idx)}
-                          className={`rounded-xl p-2 text-center transition-all border ${
-                            heroSpotIdx === idx
-                              ? 'bg-amber-400 text-indigo-950 border-amber-300 font-extrabold'
-                              : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 font-semibold'
-                          }`}
-                        >
-                          <div className="text-[10px] truncate">{spot.tag.split(' ')[0]}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <HeroSpotlightCard />
                 </div>
               </div>
             </div>
@@ -2737,7 +2736,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 1: REVISTA + GALERÍA FILTRABLE (Compacto táctil en móvil) */}
-          <section id="experiencia" className="py-12 sm:py-24 bg-[#f8f7f4]">
+          <section id="experiencia" className="py-12 sm:py-24 bg-[#f8f7f4] cv-auto">
             <div className="max-w-7xl mx-auto px-5 sm:px-6">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-12">
                 <div>
@@ -2912,7 +2911,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 2: ETAPAS EDUCATIVAS */}
-          <section id="etapas" className="py-20 sm:py-24 bg-white border-y border-slate-200/60">
+          <section id="etapas" className="py-20 sm:py-24 bg-white border-y border-slate-200/60 cv-auto">
             <div className="max-w-6xl mx-auto px-5 sm:px-6">
               <div className="text-center mb-12">
                 <span className="text-xs font-extrabold text-amber-600 uppercase tracking-[0.2em]">
@@ -3000,6 +2999,8 @@ export default function App() {
                       <img
                         src={activeStage.photo}
                         alt={activeStage.name}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
@@ -3035,7 +3036,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 3: TU VISITA EN 90 MINUTOS + PERSONALIZADOR DE INTERESES */}
-          <section id="visita" className="py-12 sm:py-20 bg-[#f8f7f4]">
+          <section id="visita" className="py-12 sm:py-20 bg-[#f8f7f4] cv-auto">
             <div className="max-w-7xl mx-auto px-5 sm:px-6">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
                 <div>
@@ -3230,7 +3231,7 @@ export default function App() {
                   </div>
 
                   {/* Tarjeta de Fechas Publicadas */}
-                  <div className="bg-white/10 backdrop-blur-xl rounded-3xl p-6 border border-white/15 space-y-5">
+                  <div className="bg-indigo-900/75 rounded-3xl p-6 border border-white/15 space-y-5">
                     <div>
                       <h4 className="font-bold text-sm text-amber-300 flex items-center gap-2 mb-3">
                         <Baby size={16} /> Ed. Infantil y Primaria
@@ -3822,7 +3823,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 5: FAQ Y CONTACTO DIRECTO */}
-          <section id="faq" className="py-20 bg-[#f8f7f4]">
+          <section id="faq" className="py-20 bg-[#f8f7f4] cv-auto">
             <div className="max-w-7xl mx-auto px-5 sm:px-6 grid lg:grid-cols-12 gap-12">
               <div className="lg:col-span-7">
                 <span className="text-xs font-extrabold text-amber-600 uppercase tracking-[0.2em]">
@@ -4723,7 +4724,7 @@ export default function App() {
       )}
 
       {/* Footer con Mapa */}
-      <footer className="bg-slate-950 text-slate-400 py-14 pb-24 sm:pb-14 border-t border-slate-900 mt-auto no-print">
+      <footer className="bg-slate-950 text-slate-400 py-14 pb-24 sm:pb-14 border-t border-slate-900 mt-auto no-print cv-auto">
         <div className="max-w-7xl mx-auto px-5 sm:px-6 grid md:grid-cols-12 gap-10 text-sm items-center">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3 mb-4">
