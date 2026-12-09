@@ -38,11 +38,6 @@ body {
   scrollbar-width: none;
 }
 
-.cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: 1px 700px;
-}
-
 section[id] {
   scroll-margin-top: 112px;
 }

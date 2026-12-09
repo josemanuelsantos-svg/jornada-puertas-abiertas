@@ -146,7 +146,7 @@ const DEFAULT_SETTINGS = {
   emailjsPublicKey: '',
 };
 
-const driveImg = (id) => `https://drive.google.com/thumbnail?id=${id}&sz=w900`;
+const driveImg = (id) => `https://drive.google.com/thumbnail?id=${id}&sz=w800`;
 
 const HERO_SPOTLIGHTS = [
   {
@@ -160,7 +160,7 @@ const HERO_SPOTLIGHTS = [
     tag: 'Deporte & Bienestar',
     title: 'Piscina Cubierta en Horario Escolar',
     desc: 'Instalaciones deportivas propias integradas en el día a día del alumnado.',
-    img: 'https://i.ibb.co/prLwgXph/20251220-Instalaciones-colegio-San-Buenaventura-0272.jpg',
+    img: '/photos/piscina.jpg',
     icon: Waves,
   },
   {
@@ -391,7 +391,7 @@ const FACILITIES_IMAGES = [
     cat: 'Identidad',
     title: 'Iglesia y Pastoral',
     subtitle: 'Corazón de nuestros valores franciscanos',
-    img: 'https://i.ibb.co/N6DvggGM/20251213-Instalaciones-colegio-San-Buenaventura-0029.jpg',
+    img: '/photos/iglesia.jpg',
     icon: Sparkles,
   },
   {
@@ -399,7 +399,7 @@ const FACILITIES_IMAGES = [
     cat: 'Innovación',
     title: 'Laboratorio STEAM',
     subtitle: 'Robótica, programación y diseño 3D',
-    img: 'https://i.ibb.co/nqLPjHjg/1706700906038.jpg',
+    img: '/photos/steam.jpg',
     icon: Cpu,
   },
   {
@@ -407,7 +407,7 @@ const FACILITIES_IMAGES = [
     cat: 'Deporte',
     title: 'Piscina Cubierta',
     subtitle: 'Natación integrada en el horario escolar',
-    img: 'https://i.ibb.co/prLwgXph/20251220-Instalaciones-colegio-San-Buenaventura-0272.jpg',
+    img: '/photos/piscina.jpg',
     icon: Waves,
   },
   {
@@ -415,7 +415,7 @@ const FACILITIES_IMAGES = [
     cat: 'Innovación',
     title: 'Radio Escolar',
     subtitle: 'Oratoria y comunicación desde Infantil',
-    img: 'https://i.ibb.co/8DpRPHzY/20251213-Instalaciones-colegio-San-Buenaventura-0108.jpg',
+    img: '/photos/radio.jpg',
     icon: Mic,
   },
   {
@@ -423,7 +423,7 @@ const FACILITIES_IMAGES = [
     cat: 'Innovación',
     title: 'Lab. de Ciencias',
     subtitle: 'Experimentación práctica y sensores digitales',
-    img: 'https://i.ibb.co/5ggD6m1t/20251213-Instalaciones-colegio-San-Buenaventura-0166.jpg',
+    img: '/photos/ciencias.jpg',
     icon: FlaskConical,
   },
   {
@@ -431,7 +431,7 @@ const FACILITIES_IMAGES = [
     cat: 'Infantil y Cuidado',
     title: 'Aula de Psicomotricidad',
     subtitle: 'Desarrollo motor y juego consciente',
-    img: 'https://i.ibb.co/TD04CVFL/20251213-Instalaciones-colegio-San-Buenaventura-0213.jpg',
+    img: '/photos/psicomotricidad.jpg',
     icon: Move,
   },
   {
@@ -439,7 +439,7 @@ const FACILITIES_IMAGES = [
     cat: 'Infantil y Cuidado',
     title: 'Aulas de Infantil',
     subtitle: 'Espacios cálidos, luminosos y seguros',
-    img: 'https://i.ibb.co/bjm0FN1p/20251213-Instalaciones-colegio-San-Buenaventura-0217.jpg',
+    img: '/photos/aulas-infantil.jpg',
     icon: Baby,
   },
   {
@@ -447,7 +447,7 @@ const FACILITIES_IMAGES = [
     cat: 'Infantil y Cuidado',
     title: 'Comedor con Cocina Propia',
     subtitle: 'Menús saludables elaborados cada día',
-    img: 'https://i.ibb.co/kgcdMsrw/20251213-Instalaciones-colegio-San-Buenaventura-0194.jpg',
+    img: '/photos/comedor.jpg',
     icon: Utensils,
   },
   {
@@ -455,7 +455,7 @@ const FACILITIES_IMAGES = [
     cat: 'Deporte',
     title: 'Patios y Zonas Deportivas',
     subtitle: 'Convivencia, deporte y aire libre',
-    img: 'https://i.ibb.co/N6pfsHw0/20251213-Instalaciones-colegio-San-Buenaventura-0228.jpg',
+    img: '/photos/patios.jpg',
     icon: Sun,
   },
   {
@@ -857,8 +857,6 @@ export default function App() {
   const [availableSlots, setAvailableSlots] = useState([]);
   const [siteSettings, setSiteSettings] = useState(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
-  const [scrolled, setScrolled] = useState(false);
-  const progressBarRef = useRef(null);
   const [slotStatus, setSlotStatus] = useState({});
   const [openFaq, setOpenFaq] = useState(0);
   const [formError, setFormError] = useState('');
@@ -991,42 +989,6 @@ export default function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [view]);
-
-  useEffect(() => {
-    let rafId = 0;
-    let lastScrolled = window.scrollY > 24;
-    let cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-
-    const recomputeMaxScroll = () => {
-      cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    };
-
-    const updateScroll = () => {
-      rafId = 0;
-      const y = window.scrollY;
-      const isNowScrolled = y > 24;
-      if (isNowScrolled !== lastScrolled) {
-        lastScrolled = isNowScrolled;
-        setScrolled(isNowScrolled);
-      }
-      if (progressBarRef.current) {
-        const ratio = Math.min(1, Math.max(0, y / cachedMaxScroll));
-        progressBarRef.current.style.transform = `scaleX(${ratio})`;
-      }
-    };
-    const handleScroll = () => {
-      if (!rafId) rafId = window.requestAnimationFrame(updateScroll);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', recomputeMaxScroll, { passive: true });
-    const settleTimer = setTimeout(recomputeMaxScroll, 1200);
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', recomputeMaxScroll);
-      clearTimeout(settleTimer);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
 
   // Soporte de teclado para Lightbox
   useEffect(() => {
@@ -2276,13 +2238,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#f8f7f4] font-sans text-slate-800 selection:bg-amber-200/70 selection:text-indigo-950 flex flex-col">
-      {/* Barra de progreso de lectura superior (GPU scaleX, sin re-renders en scroll) */}
-      <div
-        ref={progressBarRef}
-        className="fixed top-0 left-0 w-full h-[3px] bg-gradient-to-r from-amber-400 via-orange-500 to-indigo-600 z-[100] origin-left will-change-transform no-print"
-        style={{ transform: 'scaleX(0)' }}
-      />
-
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
 
       <DeleteConfirmModal
@@ -2541,11 +2496,7 @@ export default function App() {
       )}
 
       {/* Header luminoso y familiar */}
-      <header
-        className={`sticky top-0 left-0 w-full z-40 transition-shadow duration-200 no-print bg-white text-slate-900 border-b border-amber-100 ${
-          scrolled ? 'shadow-md shadow-indigo-950/5' : ''
-        }`}
-      >
+      <header className="sticky top-0 left-0 w-full z-40 no-print bg-white text-slate-900 border-b border-amber-100 shadow-sm shadow-indigo-950/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3 flex justify-between items-center gap-2.5">
           <div
             className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0"
@@ -2822,7 +2773,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 1: REVISTA + GALERÍA FILTRABLE (Compacto táctil en móvil) */}
-          <section id="experiencia" className="py-12 sm:py-24 bg-[#f8f7f4] cv-auto">
+          <section id="experiencia" className="py-12 sm:py-24 bg-[#f8f7f4]">
             <div className="max-w-7xl mx-auto px-5 sm:px-6">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-12">
                 <div>
@@ -2850,7 +2801,7 @@ export default function App() {
                 <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
                   <div className="relative h-48 sm:h-56 overflow-hidden">
                     <img
-                      src="https://i.ibb.co/nqLPjHjg/1706700906038.jpg"
+                      src="/photos/steam.jpg"
                       alt="Aprender haciendo"
                       loading="lazy"
                       decoding="async"
@@ -2882,7 +2833,7 @@ export default function App() {
                 <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
                   <div className="relative h-48 sm:h-56 overflow-hidden">
                     <img
-                      src="https://i.ibb.co/prLwgXph/20251220-Instalaciones-colegio-San-Buenaventura-0272.jpg"
+                      src="/photos/piscina.jpg"
                       alt="Bienestar y cuidado"
                       loading="lazy"
                       decoding="async"
@@ -3005,7 +2956,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 2: ETAPAS EDUCATIVAS */}
-          <section id="etapas" className="py-20 sm:py-24 bg-white border-y border-slate-200/60 cv-auto">
+          <section id="etapas" className="py-20 sm:py-24 bg-white border-y border-slate-200/60">
             <div className="max-w-6xl mx-auto px-5 sm:px-6">
               <div className="text-center mb-12">
                 <span className="text-xs font-extrabold text-amber-600 uppercase tracking-[0.2em]">
@@ -3130,7 +3081,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 3: TU VISITA EN 90 MINUTOS + PERSONALIZADOR DE INTERESES */}
-          <section id="visita" className="py-12 sm:py-20 bg-[#f8f7f4] cv-auto">
+          <section id="visita" className="py-12 sm:py-20 bg-[#f8f7f4]">
             <div className="max-w-7xl mx-auto px-5 sm:px-6">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
                 <div>
@@ -3917,7 +3868,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 5: FAQ Y CONTACTO DIRECTO */}
-          <section id="faq" className="py-20 bg-[#f8f7f4] cv-auto">
+          <section id="faq" className="py-20 bg-[#f8f7f4]">
             <div className="max-w-7xl mx-auto px-5 sm:px-6 grid lg:grid-cols-12 gap-12">
               <div className="lg:col-span-7">
                 <span className="text-xs font-extrabold text-amber-600 uppercase tracking-[0.2em]">
@@ -4818,7 +4769,7 @@ export default function App() {
       )}
 
       {/* Footer con Mapa */}
-      <footer className="bg-indigo-950 text-indigo-200 py-14 pb-24 sm:pb-14 border-t border-indigo-900 mt-auto no-print cv-auto">
+      <footer className="bg-indigo-950 text-indigo-200 py-14 pb-24 sm:pb-14 border-t border-indigo-900 mt-auto no-print">
         <div className="max-w-7xl mx-auto px-5 sm:px-6 grid md:grid-cols-12 gap-10 text-sm items-center">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3 mb-4">
