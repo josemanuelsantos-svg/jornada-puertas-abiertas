@@ -748,19 +748,19 @@ const CountdownTimer = ({ targetDate, title }) => {
 
   return (
     <div className="inline-flex flex-col items-start mb-4 animate-fade-in">
-      <p className="text-[11px] font-bold text-amber-300 uppercase tracking-[0.2em] mb-2">
+      <p className="text-[11px] font-bold text-amber-700 uppercase tracking-[0.2em] mb-2">
         {title || 'Próximo inicio de admisión'}
       </p>
       <div className="flex gap-2">
         {Object.entries(timeLeft).map(([interval, val]) => (
           <div
             key={interval}
-            className="flex flex-col items-center bg-white/15 rounded-xl px-3 py-2 min-w-[58px] border border-white/15"
+            className="flex flex-col items-center bg-white rounded-xl px-3 py-2 min-w-[58px] border border-amber-200/80 shadow-sm"
           >
-            <span className="text-lg font-extrabold text-white tabular-nums">
+            <span className="text-lg font-extrabold text-indigo-950 tabular-nums">
               {String(val).padStart(2, '0')}
             </span>
-            <span className="text-[9px] uppercase text-amber-300 font-bold tracking-widest">
+            <span className="text-[9px] uppercase text-amber-700 font-bold tracking-widest">
               {interval}
             </span>
           </div>
@@ -780,44 +780,66 @@ const HeroSpotlightCard = React.memo(() => {
   }, []);
   const active = HERO_SPOTLIGHTS[idx];
   const Icon = active.icon;
+  const goPrev = () => setIdx((prev) => (prev - 1 + HERO_SPOTLIGHTS.length) % HERO_SPOTLIGHTS.length);
+  const goNext = () => setIdx((prev) => (prev + 1) % HERO_SPOTLIGHTS.length);
 
   return (
-    <div className="bg-white/10 rounded-[1.75rem] sm:rounded-[2rem] p-2.5 sm:p-3 border border-white/20 shadow-2xl">
-      <div className="relative h-52 sm:h-80 rounded-[1.35rem] sm:rounded-[1.5rem] overflow-hidden">
+    <div className="bg-white rounded-[1.75rem] sm:rounded-[2rem] p-2.5 sm:p-3 border border-amber-200/70 shadow-xl shadow-indigo-950/10">
+      <div className="relative h-56 sm:h-80 rounded-[1.35rem] sm:rounded-[1.5rem] overflow-hidden">
         <img
           src={active.img}
           alt={active.title}
           decoding="async"
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
-        <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 text-[11px] font-bold text-amber-300 border border-white/15">
-          <Icon size={13} />
-          {active.tag}
+        <div className="absolute inset-0 bg-gradient-to-t from-indigo-950/85 via-indigo-950/20 to-transparent" />
+        <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 text-[11px] font-bold text-indigo-950 shadow-sm">
+            <Icon size={13} className="text-amber-600" />
+            {active.tag}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Foto anterior"
+              className="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-indigo-950 flex items-center justify-center shadow-sm transition-colors"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Foto siguiente"
+              className="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-indigo-950 flex items-center justify-center shadow-sm transition-colors"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
-        <div className="absolute bottom-5 left-5 right-5">
-          <h3 className="text-xl font-extrabold text-white leading-snug">
+        <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-5">
+          <h3 className="text-lg sm:text-xl font-extrabold text-white leading-snug">
             {active.title}
           </h3>
-          <p className="text-xs text-slate-200 mt-1 leading-relaxed">
+          <p className="text-xs text-slate-100 mt-1 leading-relaxed">
             {active.desc}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 mt-3">
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mt-2.5 sm:mt-3">
         {HERO_SPOTLIGHTS.map((spot, i) => (
           <button
             key={i}
             type="button"
             onClick={() => setIdx(i)}
-            className={`rounded-xl p-2 text-center transition-colors border ${
+            className={`rounded-xl py-2 px-1.5 text-center transition-colors border ${
               idx === i
-                ? 'bg-amber-400 text-indigo-950 border-amber-300 font-extrabold'
-                : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 font-semibold'
+                ? 'bg-indigo-950 text-white border-indigo-950 font-extrabold shadow-sm'
+                : 'bg-[#faf7f0] text-slate-600 border-amber-100 hover:bg-amber-50 font-semibold'
             }`}
           >
-            <div className="text-[10px] truncate">{spot.tag.split(' ')[0]}</div>
+            <div className="text-[10px] sm:text-[11px] truncate">{spot.tag.split(' ')[0]}</div>
           </button>
         ))}
       </div>
@@ -2457,65 +2479,58 @@ export default function App() {
         </div>
       )}
 
-      {/* Header */}
+      {/* Header luminoso y familiar */}
       <header
-        className={`sticky top-0 left-0 w-full z-40 transition-colors duration-200 no-print ${
-          scrolled
-            ? 'bg-white shadow-md shadow-slate-900/5 py-3 border-b border-slate-200/80 text-slate-900'
-            : 'bg-slate-950/95 py-3.5 border-b border-white/10 text-white'
+        className={`sticky top-0 left-0 w-full z-40 transition-shadow duration-200 no-print bg-white text-slate-900 border-b border-amber-100 ${
+          scrolled ? 'shadow-md shadow-indigo-950/5' : ''
         }`}
       >
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 flex justify-between items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3 flex justify-between items-center gap-2.5">
           <div
-            className="flex items-center gap-3 cursor-pointer group"
+            className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0"
             onClick={() => setView('landing')}
           >
-            <div className={`p-1.5 rounded-xl transition-colors ${scrolled ? 'bg-slate-100' : 'bg-white'}`}>
+            <div className="p-1.5 rounded-xl bg-amber-50/80 border border-amber-100 shrink-0">
               <img
                 src={LOGO_URL}
                 alt="Logo Colegio San Buenaventura"
-                className="h-9 w-auto"
+                className="h-8 sm:h-9 w-auto"
               />
             </div>
-            <div>
-              <h1 className="font-extrabold leading-none tracking-tight text-sm sm:text-lg">
+            <div className="min-w-0">
+              <h1 className="font-extrabold leading-none tracking-tight text-sm sm:text-lg text-indigo-950 truncate">
                 Colegio San Buenaventura
               </h1>
-              <p
-                className={`text-[10px] font-bold uppercase tracking-[0.2em] mt-1 ${
-                  scrolled ? 'text-amber-700' : 'text-amber-300'
-                }`}
-              >
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] sm:tracking-[0.2em] mt-1 text-amber-700 truncate">
                 Franciscanos Menores · Madrid
               </p>
             </div>
           </div>
 
           {view === 'landing' && (
-            <nav
-              className={`hidden xl:flex items-center gap-6 text-sm font-semibold ${
-                scrolled ? 'text-slate-600' : 'text-slate-200'
-              }`}
-            >
-              <button onClick={() => scrollToSection('dia-en-el-cole')} className="hover:text-amber-500 transition-colors">
+            <nav className="hidden xl:flex items-center gap-6 text-sm font-semibold text-slate-600">
+              <button onClick={() => scrollToSection('dia-en-el-cole')} className="hover:text-indigo-950 transition-colors">
                 Horarios
               </button>
-              <button onClick={() => scrollToSection('experiencia')} className="hover:text-amber-500 transition-colors">
+              <button onClick={() => scrollToSection('experiencia')} className="hover:text-indigo-950 transition-colors">
                 Campus
               </button>
-              <button onClick={() => scrollToSection('etapas')} className="hover:text-amber-500 transition-colors">
+              <button onClick={() => scrollToSection('etapas')} className="hover:text-indigo-950 transition-colors">
                 Etapas
               </button>
-              <button onClick={() => scrollToSection('inscripcion')} className="hover:text-amber-500 transition-colors">
+              <button onClick={() => scrollToSection('visita')} className="hover:text-indigo-950 transition-colors">
+                La Visita
+              </button>
+              <button onClick={() => scrollToSection('inscripcion')} className="hover:text-indigo-950 transition-colors">
                 Inscripción
               </button>
-              <button onClick={() => scrollToSection('faq')} className="hover:text-amber-500 transition-colors">
+              <button onClick={() => scrollToSection('faq')} className="hover:text-indigo-950 transition-colors">
                 Dudas
               </button>
             </nav>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {view === 'landing' && (
               <>
                 <button
@@ -2526,20 +2541,16 @@ export default function App() {
                     setLookupSearched(false);
                     setShowLookupModal(true);
                   }}
-                  className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-full border transition-all ${
-                    scrolled
-                      ? 'text-indigo-950 bg-indigo-50 border-indigo-200 hover:bg-indigo-100'
-                      : 'text-white bg-white/10 border-white/15 hover:bg-white/20'
-                  }`}
+                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-full border text-indigo-950 bg-indigo-50 border-indigo-200 hover:bg-indigo-100 transition-colors"
                 >
                   <Ticket size={14} /> Mi Reserva
                 </button>
                 <button
                   type="button"
                   onClick={() => goToBookingWithGrade()}
-                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-indigo-950 px-4 py-2.5 rounded-full transition-all shadow-md whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-extrabold bg-indigo-950 hover:bg-indigo-900 text-white px-4 py-2.5 rounded-full transition-colors shadow-sm whitespace-nowrap"
                 >
-                  {displaySlots.length > 0 ? 'Ven a conocernos' : 'Quiero conoceros'} <ArrowUpRight size={14} />
+                  {displaySlots.length > 0 ? 'Reservar visita' : 'Quiero conoceros'} <ArrowUpRight size={14} />
                 </button>
               </>
             )}
@@ -2547,45 +2558,62 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView('adminLogin')}
-                className={`text-xs font-bold transition-all duration-200 uppercase tracking-wider px-3.5 py-2.5 rounded-full border ${
-                  scrolled
-                    ? 'text-slate-600 bg-white border-slate-200 hover:border-indigo-300 hover:text-indigo-900'
-                    : 'text-slate-200 bg-white/10 border-white/15 hover:bg-white/20'
-                }`}
+                className="text-[11px] sm:text-xs font-bold transition-colors uppercase tracking-wider px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full border text-slate-600 bg-[#faf7f0] border-amber-200/80 hover:border-indigo-300 hover:text-indigo-950"
               >
                 Centro
               </button>
             )}
-            {view === 'admin' && (
+            {(view === 'admin' || view === 'adminLogin') && (
               <button
                 type="button"
                 onClick={() => setView('landing')}
-                className="text-xs font-bold text-indigo-950 bg-amber-400 hover:bg-amber-300 px-4 py-2.5 rounded-full transition-colors flex items-center gap-1.5"
+                className="text-xs font-bold text-indigo-950 bg-amber-400 hover:bg-amber-300 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full transition-colors flex items-center gap-1.5"
               >
-                <Eye size={14} /> Ver Web Pública
+                <ChevronLeft size={14} /> Volver a la Web
               </button>
             )}
           </div>
         </div>
+
+        {/* Navegación rápida por secciones en móvil y tablet */}
+        {view === 'landing' && (
+          <div className="xl:hidden border-t border-slate-100 bg-[#fffdf8]">
+            <div className="max-w-7xl mx-auto px-4 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {[
+                { id: 'dia-en-el-cole', label: 'Horarios' },
+                { id: 'experiencia', label: 'Campus' },
+                { id: 'etapas', label: 'Etapas' },
+                { id: 'visita', label: 'La Visita' },
+                { id: 'inscripcion', label: 'Inscripción' },
+                { id: 'faq', label: 'Dudas' },
+              ].map((navItem) => (
+                <button
+                  key={navItem.id}
+                  type="button"
+                  onClick={() => scrollToSection(navItem.id)}
+                  className="px-3 py-1.5 rounded-full text-xs font-bold text-slate-700 bg-white border border-slate-200/80 hover:border-indigo-300 hover:text-indigo-950 whitespace-nowrap shrink-0"
+                >
+                  {navItem.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       {/* ==================== LANDING ==================== */}
       {view === 'landing' && (
         <>
-          {/* HERO EDITORIAL INMERSIVO */}
-          <section className="relative bg-slate-950 text-white overflow-hidden">
-            <div
-              className="absolute inset-0 bg-cover bg-center opacity-25"
-              style={{ backgroundImage: `url(${HERO_SPOTLIGHTS[0].img})` }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-indigo-950/75" />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/40" />
+          {/* HERO CÁLIDO Y LUMINOSO PARA FAMILIAS */}
+          <section className="relative bg-gradient-to-br from-[#fffdf8] via-[#fdf6e7] to-[#eef2ff] text-slate-900 overflow-hidden border-b border-amber-100">
+            <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-amber-200/30 pointer-events-none" />
+            <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-indigo-200/25 pointer-events-none" />
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-9 sm:py-20 lg:py-24 relative z-10">
-              <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                <div className="lg:col-span-7 space-y-5 sm:space-y-6 min-w-0">
-                  <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[11px] sm:text-xs font-semibold text-amber-300 max-w-full">
-                    <Sparkles size={13} className="shrink-0" />
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-16 lg:py-20 relative z-10">
+              <div className="grid lg:grid-cols-12 gap-7 lg:gap-12 items-center">
+                <div className="lg:col-span-7 space-y-4 sm:space-y-6 min-w-0">
+                  <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-amber-200/80 shadow-sm text-[11px] sm:text-xs font-semibold text-indigo-950 max-w-full">
+                    <Sparkles size={13} className="shrink-0 text-amber-500" />
                     <span className="truncate">{siteSettings.bannerText}</span>
                     {siteSettings.bannerHighlight && (
                       <span className="bg-amber-400 text-indigo-950 px-2.5 py-0.5 rounded-full font-extrabold text-[10px]">
@@ -2594,16 +2622,16 @@ export default function App() {
                     )}
                   </div>
 
-                  <h2 className="text-[2rem] sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] break-words">
+                  <h2 className="text-[1.9rem] sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] text-indigo-950 break-words">
                     El colegio donde{' '}
-                    <span className="font-serif-display italic font-semibold text-amber-300">
+                    <span className="font-serif-display italic font-semibold text-amber-600">
                       descubren quiénes quieren ser
                     </span>
                   </h2>
 
-                  <p className="text-slate-300 text-sm sm:text-lg max-w-xl leading-relaxed">
+                  <p className="text-slate-600 text-sm sm:text-lg max-w-xl leading-relaxed">
                     Desde los 3 años hasta la Universidad. Un colegio cercano en Latina donde{' '}
-                    <strong className="text-white">aprenden creando, nadan en nuestra piscina cubierta, crecen en inglés</strong> y cada alumno es conocido por su nombre.
+                    <strong className="text-indigo-950">aprenden creando, nadan en nuestra piscina cubierta, crecen en inglés</strong> y cada alumno es conocido por su nombre.
                   </p>
 
                   <CountdownTimer
@@ -2611,38 +2639,38 @@ export default function App() {
                     title={siteSettings.countdownTitle}
                   />
 
-                  <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                  <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 pt-1">
                     <button
                       type="button"
                       onClick={() => goToBookingWithGrade()}
-                      className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-indigo-950 px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-2xl shadow-amber-400/20 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                      className="w-full sm:w-auto bg-indigo-950 hover:bg-indigo-900 text-white px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-950/15 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
                     >
                       {displaySlots.length > 0
                         ? 'Abre la puerta a su futuro'
                         : 'Quiero venir a conoceros'}
-                      <ChevronRight size={19} />
+                      <ChevronRight size={19} className="text-amber-400" />
                     </button>
                     <button
                       type="button"
                       onClick={() => scrollToSection('dia-en-el-cole')}
-                      className="w-full sm:w-auto bg-white/10 hover:bg-white/15 border border-white/20 text-white px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-2"
+                      className="w-full sm:w-auto bg-white hover:bg-amber-50 border border-amber-200 text-indigo-950 px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base transition-colors flex items-center justify-center gap-2 shadow-sm"
                     >
-                      <Clock size={18} className="text-amber-300" /> Ver horarios y conciliación
+                      <Clock size={18} className="text-amber-600" /> Ver horarios y conciliación
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-5 sm:pt-6 border-t border-white/10 max-w-xl">
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-4 sm:pt-6 border-t border-amber-200/70 max-w-xl">
                     <div>
-                      <div className="text-base sm:text-2xl font-extrabold text-amber-300 leading-tight">Desde 1966</div>
-                      <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Tradición en Madrid</div>
+                      <div className="text-base sm:text-2xl font-extrabold text-amber-600 leading-tight">Desde 1966</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">Tradición en Madrid</div>
                     </div>
                     <div>
-                      <div className="text-base sm:text-2xl font-extrabold text-white leading-tight">De 3 a 18 años</div>
-                      <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Infantil a Bachillerato</div>
+                      <div className="text-base sm:text-2xl font-extrabold text-indigo-950 leading-tight">De 3 a 18 años</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">Infantil a Bachillerato</div>
                     </div>
                     <div>
-                      <div className="text-base sm:text-2xl font-extrabold text-white leading-tight">En familia</div>
-                      <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Trato cercano</div>
+                      <div className="text-base sm:text-2xl font-extrabold text-indigo-950 leading-tight">En familia</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">Trato cercano</div>
                     </div>
                   </div>
                 </div>
@@ -2707,30 +2735,27 @@ export default function App() {
                 </div>
 
                 <div
-                  className={`flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible ${
+                  className={`flex flex-col gap-2.5 sm:grid sm:grid-cols-2 sm:gap-4 ${
                     activeDay.timeline.length <= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'
                   }`}
                 >
                   {activeDay.timeline.map((step, i) => (
                     <div
                       key={i}
-                      className="min-w-[230px] sm:min-w-0 snap-start shrink-0 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-sm flex flex-col justify-between hover:border-indigo-300 transition-colors"
+                      className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-sm flex flex-col justify-between hover:border-indigo-300 transition-colors"
                     >
                       <div>
-                        <span className="inline-block text-xs font-extrabold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg mb-2.5">
+                        <span className="inline-block text-xs font-extrabold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg mb-2">
                           {step.hour}
                         </span>
-                        <h5 className="font-extrabold text-slate-900 text-sm mb-1.5">
+                        <h5 className="font-extrabold text-slate-900 text-sm mb-1">
                           {step.title}
                         </h5>
-                        <p className="text-xs text-slate-600 leading-relaxed">{step.desc}</p>
+                        <p className="text-xs sm:text-xs text-slate-600 leading-relaxed">{step.desc}</p>
                       </div>
                     </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-400 font-semibold mt-2 sm:hidden text-right">
-                  Desliza para ver todas las franjas →
-                </p>
               </div>
             </div>
           </section>
@@ -2752,6 +2777,14 @@ export default function App() {
                 </p>
               </div>
 
+              <div className="flex items-center justify-between mb-3 lg:hidden">
+                <span className="text-xs font-bold text-indigo-900 bg-indigo-50 px-3 py-1 rounded-full">
+                  3 pilares del colegio
+                </span>
+                <span className="text-xs font-semibold text-amber-700 flex items-center gap-1">
+                  Desliza para ver más <ChevronRight size={14} />
+                </span>
+              </div>
               <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 no-scrollbar lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible mb-8 sm:mb-12">
                 <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
                   <div className="relative h-48 sm:h-56 overflow-hidden">
@@ -2925,7 +2958,7 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap justify-center gap-2.5 mb-8">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center gap-2 sm:gap-2.5 mb-6 sm:mb-8">
                 {EDUCATIONAL_STAGES.map((stage, idx) => {
                   const IconS = stage.icon;
                   const isActive = activeStageIdx === idx;
@@ -2933,20 +2966,20 @@ export default function App() {
                     <button
                       key={stage.id}
                       onClick={() => setActiveStageIdx(idx)}
-                      className={`px-5 py-3 rounded-2xl font-bold text-sm flex items-center gap-2.5 transition-all ${
+                      className={`px-3.5 sm:px-5 py-3 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all ${
                         isActive
-                          ? 'bg-indigo-950 text-white shadow-xl shadow-indigo-950/15 -translate-y-0.5'
+                          ? 'bg-indigo-950 text-white shadow-lg shadow-indigo-950/15'
                           : 'bg-[#f8f7f4] text-slate-600 border border-slate-200 hover:border-indigo-300'
                       }`}
                     >
-                      <IconS size={17} className={isActive ? 'text-amber-400' : 'text-slate-400'} />
-                      <span>{stage.name}</span>
+                      <IconS size={16} className={isActive ? 'text-amber-400 shrink-0' : 'text-slate-400 shrink-0'} />
+                      <span className="truncate">{stage.name}</span>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="bg-[#f8f7f4] rounded-[2rem] p-7 sm:p-10 border border-slate-200/80 shadow-xl shadow-slate-900/5">
+              <div className="bg-[#f8f7f4] rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-10 border border-slate-200/80 shadow-lg shadow-slate-900/5">
                 <div className="grid lg:grid-cols-12 gap-7 items-center pb-8 mb-8 border-b border-slate-200/80">
                   <div className="lg:col-span-7 space-y-4">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -3062,7 +3095,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-8 sm:mb-10">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 mb-8 sm:mb-10">
                 {[
                   {
                     step: '01',
@@ -3110,10 +3143,10 @@ export default function App() {
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                         Paso {item.step}
                       </span>
-                      <h4 className="text-sm sm:text-lg font-extrabold text-slate-950 mt-0.5 mb-1 sm:mb-2">
+                      <h4 className="text-base sm:text-lg font-extrabold text-slate-950 mt-0.5 mb-1.5">
                         {item.title}
                       </h4>
-                      <p className="text-[11px] sm:text-sm text-slate-600 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                         {item.desc}
                       </p>
                     </div>
@@ -3213,7 +3246,7 @@ export default function App() {
           </section>
 
           {/* BLOQUE 4: HUB INTEGRADO DE INSCRIPCIÓN + FECHAS EN VIVO */}
-          <section id="inscripcion" className="py-20 sm:py-24 bg-indigo-950 text-white relative overflow-hidden">
+          <section id="inscripcion" className="py-14 sm:py-24 bg-indigo-950 text-white relative overflow-hidden">
             <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top_left,#f59e0b,transparent_45%)]" />
             <div className="max-w-7xl mx-auto px-5 sm:px-6 relative z-10">
               <div className="grid lg:grid-cols-12 gap-10 items-start">
@@ -4697,7 +4730,7 @@ export default function App() {
       {/* Barra inferior rápida en móvil para llegar al formulario con 1 toque (con safe-area iOS) */}
       {view === 'landing' && (
         <div
-          className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-white/15 px-3.5 pt-2.5 flex items-center justify-between gap-2.5 no-print"
+          className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 border-t border-amber-200/80 shadow-[0_-6px_24px_rgba(15,23,42,0.08)] px-3.5 pt-2.5 flex items-center justify-between gap-2.5 no-print"
           style={{ paddingBottom: 'calc(0.65rem + env(safe-area-inset-bottom))' }}
         >
           <button
@@ -4708,23 +4741,23 @@ export default function App() {
               setLookupSearched(false);
               setShowLookupModal(true);
             }}
-            className="px-3.5 py-2.5 rounded-xl bg-white/10 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+            className="px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs font-bold flex items-center gap-1.5 shrink-0"
           >
-            <Ticket size={14} className="text-amber-300" /> Mi Reserva
+            <Ticket size={14} className="text-amber-600" /> Mi Reserva
           </button>
           <button
             type="button"
             onClick={() => goToBookingWithGrade()}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 text-indigo-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg"
+            className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-950 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md"
           >
-            {displaySlots.length > 0 ? 'Abre la puerta a su futuro' : 'Quiero venir a conoceros'}
-            <ArrowUpRight size={14} />
+            {displaySlots.length > 0 ? 'Reservar visita' : 'Quiero conoceros'}
+            <ArrowUpRight size={14} className="text-amber-400" />
           </button>
         </div>
       )}
 
       {/* Footer con Mapa */}
-      <footer className="bg-slate-950 text-slate-400 py-14 pb-24 sm:pb-14 border-t border-slate-900 mt-auto no-print cv-auto">
+      <footer className="bg-indigo-950 text-indigo-200 py-14 pb-24 sm:pb-14 border-t border-indigo-900 mt-auto no-print cv-auto">
         <div className="max-w-7xl mx-auto px-5 sm:px-6 grid md:grid-cols-12 gap-10 text-sm items-center">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3 mb-4">

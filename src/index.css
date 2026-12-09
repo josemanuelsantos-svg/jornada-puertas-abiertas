@@ -43,6 +43,10 @@ body {
   contain-intrinsic-size: 1px 700px;
 }
 
+section[id] {
+  scroll-margin-top: 112px;
+}
+
 @media (max-width: 640px) {
   input,
   select,
