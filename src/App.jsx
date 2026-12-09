@@ -151,15 +151,15 @@ const driveImg = (id) => `https://drive.google.com/thumbnail?id=${id}&sz=w800`;
 const HERO_SPOTLIGHTS = [
   {
     tag: 'Infantil 3–5 años',
-    title: 'Aulas de Infantil y Psicomotricidad',
-    desc: 'EMAT, rincones, estimulación temprana, robótica y proyectos en los que participan las familias.',
-    img: '/photos/aulas-infantil.jpg',
+    title: 'Aprender a través del movimiento y la manipulación',
+    desc: 'Psicomotricidad vivencial, matemáticas manipulativas (EMAT), rincones y proyectos con las familias.',
+    img: '/photos/psicomotricidad.jpg',
     icon: Baby,
   },
   {
     tag: 'Ideario Franciscano',
-    title: 'Pastoral, Cercanía y Familia',
-    desc: 'Un colegio cercano en Latina donde cada niño es conocido por su nombre desde el primer día.',
+    title: 'Pastoral y cursos hermanados',
+    desc: 'Todos los cursos del colegio están hermanados: mayores y pequeños crecen juntos en un ambiente familiar.',
     img: driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv'),
     icon: Sparkles,
   },
@@ -264,20 +264,20 @@ const EDUCATIONAL_STAGES = [
       'Una pedagogía viva centrada en el trabajo basado en proyectos con mucha participación de las familias, respetando el ritmo y la curiosidad de cada niño.',
     highlights: [
       {
-        title: 'EMAT, Rincones y Proyectos en Familia',
-        desc: 'Matemáticas manipulativas (EMAT), trabajo por rincones y proyectos donde las familias participan activamente en el aula.',
+        title: 'Aprendizaje manipulativo (EMAT) y Rincones',
+        desc: 'Aprendizaje por medio de la manipulación, especialmente en matemáticas (EMAT), junto al trabajo por rincones y proyectos con participación familiar.',
       },
       {
-        title: 'Psicomotricidad vivencial y Estimulación temprana',
-        desc: 'Programas de movilidad, psicomotricidad vivencial y bits enciclopédicos para estimular el desarrollo neurológico y motor.',
+        title: 'Aprendizaje por medio del movimiento',
+        desc: 'La psicomotricidad vivencial, la movilidad y los bits enciclopédicos son uno de nuestros pilares para estimular el desarrollo motor y neurológico.',
       },
       {
         title: 'Robótica e Inglés con nativos',
         desc: 'Iniciación a la robótica educativa y aprendizaje del inglés con profesorado especialista y auxiliares de conversación.',
       },
       {
-        title: 'Pastoral, Hermanamientos e Identidad',
-        desc: 'Proyecto de pastoral que acompaña los hermanamientos, el desarrollo de la identidad personal y la apertura a la trascendencia.',
+        title: 'Pastoral y todos los cursos hermanados',
+        desc: 'Todos los cursos del colegio están hermanados entre sí dentro de un proyecto de pastoral que cuida la identidad personal y la apertura a la trascendencia.',
       },
     ],
   },
@@ -2801,8 +2801,8 @@ export default function App() {
                 <div className="min-w-[82vw] sm:min-w-[340px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
                   <div className="relative h-44 sm:h-48 overflow-hidden">
                     <img
-                      src="/photos/aulas-infantil.jpg"
-                      alt="Educación Infantil desde los 3 años"
+                      src="/photos/psicomotricidad.jpg"
+                      alt="Sala de psicomotricidad: aprendizaje por medio del movimiento"
                       loading="lazy"
                       decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -2814,14 +2814,14 @@ export default function App() {
                   <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
                     <div>
                       <h4 className="text-base sm:text-lg font-extrabold text-slate-950 mb-2 leading-snug">
-                        Aprender jugando desde los 3 años, junto a las familias
+                        Aprender a través del movimiento y la manipulación
                       </h4>
                       <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-                        <strong>EMAT</strong>, trabajo por rincones, psicomotricidad vivencial, estimulación temprana (movilidad y bits enciclopédicos), robótica y proyectos con mucha participación familiar.
+                        Uno de nuestros pilares es el <strong>aprendizaje por medio del movimiento</strong> (psicomotricidad vivencial y estimulación temprana) y el <strong>aprendizaje manipulativo, especialmente en matemáticas (EMAT)</strong>, junto a los rincones, la robótica y los proyectos en familia.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
-                      {['EMAT', 'Rincones', 'Psicomotricidad', 'Proyectos'].map((tag) => (
+                      {['Movimiento', 'Matemáticas EMAT', 'Manipulación', 'Rincones'].map((tag) => (
                         <span key={tag} className="text-[11px] font-bold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg">
                           {tag}
                         </span>
@@ -2846,14 +2846,14 @@ export default function App() {
                   <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
                     <div>
                       <h4 className="text-base sm:text-lg font-extrabold text-slate-950 mb-2 leading-snug">
-                        Valores franciscanos, cercanía y cuidado personal
+                        Valores franciscanos y todos los cursos hermanados
                       </h4>
                       <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-                        Un proyecto de <strong>pastoral</strong> que acompaña el desarrollo de la identidad personal, los hermanamientos entre etapas, el enfoque a la trascendencia y el trato cercano en familia.
+                        En nuestro proyecto de pastoral <strong>todos los cursos del colegio están hermanados</strong>: mayores y pequeños comparten actividades y cuidado mutuo, acompañando la identidad personal, la trascendencia y la vida en familia.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
-                      {['Franciscanos', 'Pastoral', 'Hermanamientos', 'Orientación'].map((tag) => (
+                      {['Cursos hermanados', 'Pastoral', 'Franciscanos', 'Cercanía'].map((tag) => (
                         <span key={tag} className="text-[11px] font-bold bg-amber-50 text-amber-800 px-2.5 py-1 rounded-lg">
                           {tag}
                         </span>
