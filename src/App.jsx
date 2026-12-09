@@ -2699,14 +2699,14 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                   {DAY_IN_LIFE_DATA.map((d, idx) => (
                     <button
                       key={d.id}
                       onClick={() => setActiveDayIdx(idx)}
-                      className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all shrink-0 ${
+                      className={`px-3 sm:px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-center transition-colors ${
                         activeDayIdx === idx
-                          ? 'bg-indigo-950 text-white shadow-lg'
+                          ? 'bg-indigo-950 text-white shadow-md'
                           : 'bg-[#f8f7f4] text-slate-600 border border-slate-200 hover:border-indigo-300'
                       }`}
                     >
@@ -2979,10 +2979,10 @@ export default function App() {
                 })}
               </div>
 
-              <div className="bg-[#f8f7f4] rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-10 border border-slate-200/80 shadow-lg shadow-slate-900/5">
-                <div className="grid lg:grid-cols-12 gap-7 items-center pb-8 mb-8 border-b border-slate-200/80">
-                  <div className="lg:col-span-7 space-y-4">
-                    <div className="flex flex-wrap items-center gap-2.5">
+              <div className="bg-[#f8f7f4] rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-10 border border-slate-200/80 shadow-lg shadow-slate-900/5 overflow-hidden">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 items-center pb-6 sm:pb-8 mb-6 sm:mb-8 border-b border-slate-200/80">
+                  <div className="lg:col-span-7 space-y-4 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`text-xs font-extrabold px-3 py-1 rounded-full border ${activeStage.pillBg}`}
                       >
@@ -2993,17 +2993,17 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-3.5">
+                    <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                       <div
-                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${activeStage.color} text-white flex items-center justify-center shadow-lg shrink-0`}
+                        className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br ${activeStage.color} text-white flex items-center justify-center shadow-lg shrink-0`}
                       >
-                        <ActiveStageIcon size={24} />
+                        <ActiveStageIcon size={22} />
                       </div>
-                      <div>
-                        <h4 className="text-2xl sm:text-3xl font-extrabold text-slate-950">
+                      <div className="min-w-0">
+                        <h4 className="text-xl sm:text-3xl font-extrabold text-slate-950">
                           {activeStage.name}
                         </h4>
-                        <p className="text-xs text-slate-500 font-medium mt-0.5">
+                        <p className="text-xs text-slate-500 font-medium mt-0.5 break-words">
                           {activeStage.schedule}
                         </p>
                       </div>
@@ -3013,21 +3013,21 @@ export default function App() {
                       {activeStage.summary}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 pt-1 min-w-0">
                       <button
                         onClick={() => goToBookingWithGrade(activeStage.defaultGrade)}
-                        className="py-3 px-6 bg-indigo-950 hover:bg-indigo-900 text-white rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2 shadow-md"
+                        className="w-full sm:w-auto py-3 px-5 sm:px-6 bg-indigo-950 hover:bg-indigo-900 text-white rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2 shadow-md"
                       >
                         Solicitar visita de {activeStage.name} <ArrowUpRight size={16} />
                       </button>
-                      <div className="text-xs font-semibold text-indigo-900 bg-white px-4 py-2.5 rounded-xl border border-slate-200 inline-flex items-center gap-2 max-w-full min-w-0">
-                        <Mail size={14} className="text-indigo-700 shrink-0" />
-                        <span className="truncate">{activeStage.coordinator}</span>
+                      <div className="text-xs font-semibold text-indigo-900 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 flex items-start sm:items-center gap-2 max-w-full min-w-0">
+                        <Mail size={14} className="text-indigo-700 shrink-0 mt-0.5 sm:mt-0" />
+                        <span className="break-words min-w-0">{activeStage.coordinator}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="lg:col-span-5">
+                  <div className="lg:col-span-5 min-w-0">
                     <div className="relative h-56 sm:h-64 rounded-3xl overflow-hidden shadow-lg ring-1 ring-slate-900/10">
                       <img
                         src={activeStage.photo}
