@@ -615,29 +615,32 @@ function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     try { logByDay(data); } catch (errSheet) {}
-    var subject = (data.isReschedule ? "Cambio de fecha confirmado - " : "Confirmación de asistencia - ") + "Colegio San Buenaventura (" + data.bookingCode + ")";
-    var qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=" + encodeURIComponent("SBV|" + data.bookingCode + "|" + data.parentName + "|" + data.selectedDate);
+    var subject = (data.isReschedule ? "Actualización de su visita · " : "Confirmación de su visita · ") + "Colegio San Buenaventura (" + data.bookingCode + ")";
+    var qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=6&data=" + encodeURIComponent("SBV|" + data.bookingCode + "|" + data.parentName + "|" + data.selectedDate);
+    var mapsUrl = "https://www.google.com/maps/dir/?api=1&destination=Colegio+San+Buenaventura+Madrid";
     var gcalBtn = data.googleCalendarUrl
-      ? "<a href='" + data.googleCalendarUrl + "' style='display:inline-block;background:#1e1b4b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold;font-size:14px;margin-right:8px'>+ Añadir a Google Calendar</a>"
+      ? "<a href='" + data.googleCalendarUrl + "' style='display:inline-block;background:#1e1b4b;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700;font-size:13px;margin:0 8px 10px 0'>Añadir a Google Calendar</a>"
       : "";
     var htmlBody =
-      "<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden'>" +
-      "<div style='background:#1e1b4b;color:#fff;padding:24px;text-align:center'>" +
-      "<h2 style='margin:0'>Colegio San Buenaventura</h2>" +
-      "<p style='margin:6px 0 0;color:#fbbf24;font-size:12px'>JORNADAS DE PUERTAS ABIERTAS</p></div>" +
-      "<div style='padding:24px;color:#1e293b'>" +
-      "<p>Estimada familia <strong>" + data.parentName + "</strong>,</p>" +
-      "<p>Confirmamos vuestra visita para <strong>" + data.childName + "</strong> (" + data.interestedGrade + ").</p>" +
-      "<div style='background:#f8fafc;border-radius:12px;padding:16px;margin:18px 0;border:1px solid #e2e8f0'>" +
-      "<p style='margin:4px 0'><strong>Código:</strong> " + data.bookingCode + "</p>" +
-      "<p style='margin:4px 0'><strong>Día:</strong> " + data.selectedDate + " · <strong>Hora:</strong> " + data.selectedTime + "</p>" +
-      "<p style='margin:4px 0'><strong>Asistentes:</strong> " + data.attendeesCount + " (" + (data.comesWithChild || "Con hijo/a") + ")</p>" +
-      "<img src='" + qrUrl + "' width='100' height='100' style='margin-top:10px;border-radius:8px'/></div>" +
-      "<div style='margin:18px 0'>" + gcalBtn + "</div>" +
-      "<p style='font-size:13px;color:#475569'>C/ de El Greco 16, 28011 Madrid. Adjuntamos archivo .ics para iPhone/Outlook.</p>" +
-      "</div></div>";
+      "<div style='background:#f8f6f1;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif;color:#1e293b'>" +
+      "<table role='presentation' cellpadding='0' cellspacing='0' width='100%' style='max-width:600px;margin:0 auto;background:#fff;border:1px solid #e7e2d8;border-radius:18px;overflow:hidden'>" +
+      "<tr><td style='background:#1e1b4b;padding:26px 24px;text-align:center;border-bottom:4px solid #d97706'>" +
+      "<div style='display:inline-block;background:#fff;padding:8px 12px;border-radius:12px;margin-bottom:12px'><img src='https://i.ibb.co/FLS9ybLj/cropped-Colegio-1.png' height='42' style='display:block;height:42px;width:auto'/></div>" +
+      "<p style='margin:0 0 4px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#fcd34d;font-weight:700'>Jornadas de Puertas Abiertas</p>" +
+      "<h1 style='margin:0;font-size:21px;color:#fff'>Colegio San Buenaventura</h1></td></tr>" +
+      "<tr><td style='padding:28px 24px;font-size:14px;line-height:1.65;color:#334155'>" +
+      "<p style='margin:0 0 14px;color:#0f172a'>Estimada familia <strong>" + data.parentName + "</strong>,</p>" +
+      "<p style='margin:0 0 20px'>Muchas gracias por su interés en conocer nuestro proyecto educativo. Les confirmamos su cita para <strong>" + data.childName + "</strong> (" + data.interestedGrade + ").</p>" +
+      "<div style='background:#fdfbf7;border:1px solid #ece5d8;border-radius:14px;padding:18px;margin:0 0 20px'>" +
+      "<p style='margin:0 0 6px'><strong>Día:</strong> " + data.selectedDate + " · <strong>Hora:</strong> " + data.selectedTime + "</p>" +
+      "<p style='margin:0 0 6px'><strong>Asistentes:</strong> " + data.attendeesCount + " (" + (data.comesWithChild || "Con hijo/a") + ")</p>" +
+      "<p style='margin:0 0 10px'><strong>Código de acceso:</strong> " + data.bookingCode + "</p>" +
+      "<img src='" + qrUrl + "' width='104' height='104' style='border-radius:8px;border:1px solid #e2e8f0'/></div>" +
+      "<div style='margin:0 0 18px'>" + gcalBtn + "<a href='" + mapsUrl + "' style='display:inline-block;background:#fef3c7;color:#1e1b4b;border:1px solid #f59e0b;text-decoration:none;padding:11px 20px;border-radius:10px;font-weight:700;font-size:13px'>Cómo llegar (Maps)</a></div>" +
+      "<p style='font-size:13px;color:#475569'>Dirección: <strong>C/ de El Greco, 16 · 28011 Madrid</strong>. Adjuntamos el archivo .ics para su calendario. Si necesita modificar su cita, puede hacerlo desde «Mi Reserva» en https://visitas-colegio-5v11.vercel.app/.</p>" +
+      "<p style='margin:20px 0 0;color:#0f172a'>Reciban un cordial saludo,<br/><strong>Equipo Directivo y Secretaría · Colegio San Buenaventura</strong></p></td></tr></table></div>";
 
-    var mailOptions = { to: data.email, subject: subject, htmlBody: htmlBody };
+    var mailOptions = { to: data.email, subject: subject, htmlBody: htmlBody, name: "Colegio San Buenaventura · Puertas Abiertas" };
     if (data.rawDate && data.selectedTime && data.selectedTime.indexOf(":") !== -1) {
       var start = new Date(data.rawDate + "T" + data.selectedTime + ":00");
       var end = new Date(start.getTime() + 90 * 60 * 1000);
@@ -1588,7 +1591,20 @@ export default function App() {
       return;
     }
     const cleanPhone = digits.length === 9 ? `34${digits}` : digits;
-    const msg = `¡Hola ${reg.parentName}! Te escribimos del Colegio San Buenaventura para recordaros con mucha ilusión vuestra visita de Puertas Abiertas con ${reg.childName} (${reg.interestedGrade}) el ${reg.selectedDate} a las ${reg.selectedTime}.\n\nDirección: C/ de El Greco 16, Madrid.\nCódigo de acceso: ${reg.bookingCode || '-'}\n\nSi os surgiera cualquier imprevisto, podéis avisarnos por aquí o cambiar de fecha en la web ("Mi Reserva"). ¡Os esperamos!`;
+    const msg =
+      `*COLEGIO SAN BUENAVENTURA · MADRID*\n` +
+      `_Jornadas de Puertas Abiertas_\n\n` +
+      `Estimada familia ${reg.parentName},\n\n` +
+      `Les recordamos su cita para conocer nuestro colegio:\n\n` +
+      `• *Fecha:* ${reg.selectedDate}\n` +
+      `• *Hora:* ${reg.selectedTime}\n` +
+      `• *Alumno/a:* ${reg.childName} (${reg.interestedGrade})\n` +
+      `• *Código de acceso:* ${reg.bookingCode || '-'}\n\n` +
+      `*Dirección:* C/ de El Greco, 16 · 28011 Madrid (Distrito Latina)\n` +
+      `*Cómo llegar:* https://www.google.com/maps/dir/?api=1&destination=Colegio+San+Buenaventura+Madrid\n\n` +
+      `Les recomendamos llegar unos minutos antes del inicio. Si surgiera cualquier imprevisto, pueden avisarnos por este medio o gestionar su cita desde «Mi Reserva» en https://visitas-colegio-5v11.vercel.app/.\n\n` +
+      `Reciban un cordial saludo,\n` +
+      `*Dirección y Secretaría · Colegio San Buenaventura*`;
     window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
     try {
       await updateDoc(getPublicDocRef(COLLECTION_NAME, reg.id), { reminderSent: true });
@@ -1600,10 +1616,24 @@ export default function App() {
   const sendEmailReminder = async (reg) => {
     if (!reg.email) return;
     const subject = encodeURIComponent(
-      `Recordatorio de tu visita - Colegio San Buenaventura (${reg.selectedDate})`
+      `Recordatorio de su visita · Colegio San Buenaventura (${reg.selectedDate})`
     );
     const body = encodeURIComponent(
-      `Estimada familia ${reg.parentName},\n\nOs recordamos con mucha ilusión vuestra cita en las Jornadas de Puertas Abiertas del Colegio San Buenaventura para ${reg.childName} (${reg.interestedGrade}):\n\n- Día: ${reg.selectedDate}\n- Hora: ${reg.selectedTime}\n- Código de acceso: ${reg.bookingCode || '-'}\n- Dirección: C/ de El Greco 16, 28011 Madrid\n\nSi no pudierais asistir, podéis liberar o cambiar vuestra plaza desde el botón "Mi Reserva" de nuestra web.\n\n¡Un cordial saludo y hasta pronto!`
+      `Estimada familia ${reg.parentName},\n\n` +
+      `Les escribimos desde el Colegio San Buenaventura para recordarles su cita en nuestras Jornadas de Puertas Abiertas:\n\n` +
+      `  • Fecha: ${reg.selectedDate}\n` +
+      `  • Hora: ${reg.selectedTime}\n` +
+      `  • Alumno/a: ${reg.childName} (${reg.interestedGrade})\n` +
+      `  • Código de acceso: ${reg.bookingCode || '-'}\n` +
+      `  • Dirección: C/ de El Greco, 16 · 28011 Madrid (Distrito Latina)\n\n` +
+      `La visita tiene una duración aproximada de 90 minutos; les recomendamos acudir 5–10 minutos antes del inicio.\n\n` +
+      `Si por cualquier motivo necesitaran cambiar la fecha o liberar su plaza, pueden hacerlo directamente desde el apartado «Mi Reserva» en:\n` +
+      `https://visitas-colegio-5v11.vercel.app/\n\n` +
+      `Será un placer recibirles en nuestro centro.\n\n` +
+      `Reciban un cordial saludo,\n` +
+      `Equipo Directivo y Secretaría\n` +
+      `Colegio San Buenaventura · Franciscanos Menores\n` +
+      `C/ de El Greco, 16 · 28011 Madrid`
     );
     window.open(`mailto:${reg.email}?subject=${subject}&body=${body}`, '_self');
     try {
@@ -2184,12 +2214,43 @@ export default function App() {
   };
 
   const shareViaWhatsApp = () => {
-    const text = `¡Ya tenemos reserva para las Puertas Abiertas del Colegio San Buenaventura!\nCódigo: ${lastBooking?.bookingCode || ''}\nAlumno/a: ${formData.childName} (${formData.interestedGrade})\nFecha: ${isBachillerato ? 'Visita Individual' : lastBooking?.isWaitlist ? 'Lista Prioritaria' : formData.selectedDate} · ${isBachillerato ? 'A concertar' : lastBooking?.isWaitlist ? 'Pendiente' : formData.selectedTime}\nDirección: C/ de El Greco 16, 28011 Madrid`;
+    const dateLabel = isBachillerato
+      ? 'Visita Individual'
+      : lastBooking?.isWaitlist
+      ? 'Lista Prioritaria'
+      : formData.selectedDate;
+    const timeLabel = isBachillerato
+      ? 'A concertar'
+      : lastBooking?.isWaitlist
+      ? 'Pendiente de confirmación'
+      : formData.selectedTime;
+    const text =
+      `*COLEGIO SAN BUENAVENTURA · MADRID*\n` +
+      `_Jornadas de Puertas Abiertas_\n\n` +
+      `Resguardo de reserva confirmada:\n\n` +
+      `• *Fecha:* ${dateLabel}\n` +
+      `• *Hora:* ${timeLabel}\n` +
+      `• *Alumno/a:* ${formData.childName} (${formData.interestedGrade})\n` +
+      `• *Código de acceso:* ${lastBooking?.bookingCode || '-'}\n\n` +
+      `*Dirección:* C/ de El Greco, 16 · 28011 Madrid (Distrito Latina)\n` +
+      `*Cómo llegar:* https://www.google.com/maps/dir/?api=1&destination=Colegio+San+Buenaventura+Madrid\n\n` +
+      `_Para consultar o modificar esta cita, acceda a «Mi Reserva» en https://visitas-colegio-5v11.vercel.app/_`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const copySummaryText = () => {
-    const summary = `Resguardo de Reserva - Colegio San Buenaventura\nCódigo: ${lastBooking?.bookingCode || ''}\nFamilia: ${formData.parentName}\nAlumno/a: ${formData.childName} (${formData.interestedGrade})\nFecha: ${formData.selectedDate} · ${formData.selectedTime}\nAsistentes: ${formData.attendeesCount}\nDirección: C/ de El Greco 16, 28011 Madrid`;
+    const summary =
+      `COLEGIO SAN BUENAVENTURA · MADRID\n` +
+      `Jornadas de Puertas Abiertas — Resguardo de Reserva\n` +
+      `────────────────────────────────────\n` +
+      `• Código de acceso: ${lastBooking?.bookingCode || '-'}\n` +
+      `• Familia: ${formData.parentName}\n` +
+      `• Alumno/a: ${formData.childName} (${formData.interestedGrade})\n` +
+      `• Fecha y hora: ${formData.selectedDate} · ${formData.selectedTime}\n` +
+      `• Asistentes: ${formData.attendeesCount}\n` +
+      `• Dirección: C/ de El Greco, 16 · 28011 Madrid (Distrito Latina)\n` +
+      `────────────────────────────────────\n` +
+      `Gestión de cita («Mi Reserva»): https://visitas-colegio-5v11.vercel.app/`;
     navigator.clipboard
       ?.writeText(summary)
       .then(() => showToast('Resumen copiado al portapapeles', 'success'))
