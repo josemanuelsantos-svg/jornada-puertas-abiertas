@@ -150,32 +150,32 @@ const driveImg = (id) => `https://drive.google.com/thumbnail?id=${id}&sz=w800`;
 
 const HERO_SPOTLIGHTS = [
   {
-    tag: 'Innovación & STEAM',
-    title: 'Laboratorio STEAM y Plató de Radio/TV',
-    desc: 'Robótica, sensores digitales en ciencias y comunicación audiovisual desde Primaria.',
-    img: driveImg('1h1cPNVg3FFzJmkLeeV223rTuz0mXpJVY'),
-    icon: Cpu,
-  },
-  {
-    tag: 'Deporte & Bienestar',
-    title: 'Piscina Cubierta en Horario Escolar',
-    desc: 'Instalaciones deportivas propias integradas en el día a día del alumnado.',
-    img: '/photos/piscina.jpg',
-    icon: Waves,
-  },
-  {
-    tag: 'Primeros Pasos',
+    tag: 'Infantil 3–5 años',
     title: 'Aulas de Infantil y Psicomotricidad',
-    desc: 'Espacios luminosos, cálidos y seguros pensados para aprender jugando.',
-    img: driveImg('1i9ntnOInqsvFdalZa_O0nYdS-ZletCAz'),
+    desc: 'EMAT, rincones, estimulación temprana, robótica y proyectos en los que participan las familias.',
+    img: '/photos/aulas-infantil.jpg',
     icon: Baby,
   },
   {
-    tag: 'Identidad Franciscana',
-    title: 'Valores, Cercanía y Familia',
-    desc: 'Un colegio cercano en Latina donde cada alumno es conocido por su nombre.',
+    tag: 'Ideario Franciscano',
+    title: 'Pastoral, Cercanía y Familia',
+    desc: 'Un colegio cercano en Latina donde cada niño es conocido por su nombre desde el primer día.',
     img: driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv'),
     icon: Sparkles,
+  },
+  {
+    tag: 'Inglés desde 3 años',
+    title: 'Especialistas y Auxiliares Nativos',
+    desc: 'Aprendizaje natural de la lengua extranjera desde Infantil con auxiliares de conversación.',
+    img: driveImg('1i9ntnOInqsvFdalZa_O0nYdS-ZletCAz'),
+    icon: Languages,
+  },
+  {
+    tag: 'Cuidado y Deporte',
+    title: 'Cocina Propia y Piscina Cubierta',
+    desc: 'Menús elaborados cada día en el centro, Madrugadores desde las 7:00 y natación en el colegio.',
+    img: '/photos/piscina.jpg',
+    icon: Waves,
   },
 ];
 
@@ -387,60 +387,20 @@ const EDUCATIONAL_STAGES = [
 
 const FACILITIES_IMAGES = [
   {
-    id: 1,
-    cat: 'Identidad',
-    title: 'Iglesia y Pastoral',
-    subtitle: 'Corazón de nuestros valores franciscanos',
-    img: '/photos/iglesia.jpg',
-    icon: Sparkles,
-  },
-  {
-    id: 9,
-    cat: 'Innovación',
-    title: 'Laboratorio STEAM',
-    subtitle: 'Robótica, programación y diseño 3D',
-    img: '/photos/steam.jpg',
-    icon: Cpu,
-  },
-  {
-    id: 8,
-    cat: 'Deporte',
-    title: 'Piscina Cubierta',
-    subtitle: 'Natación integrada en el horario escolar',
-    img: '/photos/piscina.jpg',
-    icon: Waves,
-  },
-  {
-    id: 2,
-    cat: 'Innovación',
-    title: 'Radio Escolar',
-    subtitle: 'Oratoria y comunicación desde Infantil',
-    img: '/photos/radio.jpg',
-    icon: Mic,
-  },
-  {
-    id: 3,
-    cat: 'Innovación',
-    title: 'Lab. de Ciencias',
-    subtitle: 'Experimentación práctica y sensores digitales',
-    img: '/photos/ciencias.jpg',
-    icon: FlaskConical,
-  },
-  {
-    id: 5,
-    cat: 'Infantil y Cuidado',
-    title: 'Aula de Psicomotricidad',
-    subtitle: 'Desarrollo motor y juego consciente',
-    img: '/photos/psicomotricidad.jpg',
-    icon: Move,
-  },
-  {
     id: 6,
     cat: 'Infantil y Cuidado',
     title: 'Aulas de Infantil',
     subtitle: 'Espacios cálidos, luminosos y seguros',
     img: '/photos/aulas-infantil.jpg',
     icon: Baby,
+  },
+  {
+    id: 5,
+    cat: 'Infantil y Cuidado',
+    title: 'Aula de Psicomotricidad',
+    subtitle: 'Psicomotricidad vivencial y estimulación temprana',
+    img: '/photos/psicomotricidad.jpg',
+    icon: Move,
   },
   {
     id: 4,
@@ -451,12 +411,52 @@ const FACILITIES_IMAGES = [
     icon: Utensils,
   },
   {
+    id: 8,
+    cat: 'Deporte',
+    title: 'Piscina Cubierta',
+    subtitle: 'Natación integrada en el horario escolar',
+    img: '/photos/piscina.jpg',
+    icon: Waves,
+  },
+  {
+    id: 1,
+    cat: 'Identidad',
+    title: 'Iglesia y Pastoral',
+    subtitle: 'Corazón de nuestros valores franciscanos',
+    img: '/photos/iglesia.jpg',
+    icon: Sparkles,
+  },
+  {
     id: 7,
     cat: 'Deporte',
     title: 'Patios y Zonas Deportivas',
     subtitle: 'Convivencia, deporte y aire libre',
     img: '/photos/patios.jpg',
     icon: Sun,
+  },
+  {
+    id: 9,
+    cat: 'Innovación',
+    title: 'Laboratorio STEAM',
+    subtitle: 'Robótica, programación y diseño 3D',
+    img: '/photos/steam.jpg',
+    icon: Cpu,
+  },
+  {
+    id: 2,
+    cat: 'Innovación',
+    title: 'Radio y Podcast Escolar',
+    subtitle: 'Oratoria y comunicación en el colegio',
+    img: '/photos/radio.jpg',
+    icon: Mic,
+  },
+  {
+    id: 3,
+    cat: 'Innovación',
+    title: 'Lab. de Ciencias',
+    subtitle: 'Experimentación práctica y sensores digitales',
+    img: '/photos/ciencias.jpg',
+    icon: FlaskConical,
   },
   {
     id: 10,
@@ -2642,8 +2642,8 @@ export default function App() {
                   </h2>
 
                   <p className="text-slate-600 text-sm sm:text-lg max-w-xl leading-relaxed">
-                    Desde los 3 años hasta la Universidad. Un colegio cercano en Latina donde{' '}
-                    <strong className="text-indigo-950">aprenden creando, nadan en nuestra piscina cubierta, crecen en inglés</strong> y cada alumno es conocido por su nombre.
+                    Si buscáis colegio para vuestro hijo o hija de{' '}
+                    <strong className="text-indigo-950">3 o 4 años</strong>, en San Buenaventura encontrará un entorno cercano y familiar en Latina: aulas de Infantil luminosas, cocina propia, inglés desde el primer día y continuidad hasta Bachillerato.
                   </p>
 
                   <CountdownTimer
@@ -2785,75 +2785,43 @@ export default function App() {
                   </h3>
                 </div>
                 <p className="text-slate-600 max-w-md text-xs sm:text-base leading-relaxed">
-                  No es solo lo que enseñamos, sino <strong>cómo lo viven</strong> cada día en aulas, laboratorios y patios.
+                  Pensado para acompañar a vuestros hijos <strong>desde sus primeros pasos en Infantil</strong> hasta que terminan su etapa escolar.
                 </p>
               </div>
 
               <div className="flex items-center justify-between mb-3 lg:hidden">
                 <span className="text-xs font-bold text-indigo-900 bg-indigo-50 px-3 py-1 rounded-full">
-                  3 pilares del colegio
+                  4 pilares del colegio
                 </span>
                 <span className="text-xs font-semibold text-amber-700 flex items-center gap-1">
                   Desliza para ver más <ChevronRight size={14} />
                 </span>
               </div>
-              <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 no-scrollbar lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible mb-8 sm:mb-12">
-                <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
-                  <div className="relative h-48 sm:h-56 overflow-hidden">
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 no-scrollbar lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-5 lg:overflow-visible mb-8 sm:mb-12">
+                <div className="min-w-[82vw] sm:min-w-[340px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
+                  <div className="relative h-44 sm:h-48 overflow-hidden">
                     <img
-                      src="/photos/steam.jpg"
-                      alt="Aprender haciendo"
+                      src="/photos/aulas-infantil.jpg"
+                      alt="Educación Infantil desde los 3 años"
                       loading="lazy"
                       decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <span className="absolute top-4 left-4 bg-indigo-950/90 text-amber-300 text-[11px] font-extrabold px-3 py-1 rounded-full">
-                      01 · Innovación Real
+                    <span className="absolute top-3.5 left-3.5 bg-emerald-900/90 text-emerald-100 text-[11px] font-extrabold px-3 py-1 rounded-full">
+                      01 · Educación Infantil
                     </span>
                   </div>
-                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
+                  <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
                     <div>
-                      <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-2">
-                        Aprender haciendo desde Primaria hasta Bachillerato
+                      <h4 className="text-base sm:text-lg font-extrabold text-slate-950 mb-2 leading-snug">
+                        Aprender jugando desde los 3 años, junto a las familias
                       </h4>
                       <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-                        Proyectos anuales (El Huerto, El Acuario, El Señor de los Anillos), <strong>Ajedrez Educativo</strong>, sensores digitales en ciencias y nuestro propio <strong>plató de Radio y TV</strong>.
+                        <strong>EMAT</strong>, trabajo por rincones, psicomotricidad vivencial, estimulación temprana (movilidad y bits enciclopédicos), robótica y proyectos con mucha participación familiar.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
-                      {['ABP', 'Ajedrez', 'Chromebooks', 'Radio & TV'].map((tag) => (
-                        <span key={tag} className="text-[11px] font-bold bg-indigo-50 text-indigo-800 px-2.5 py-1 rounded-lg">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
-                  <div className="relative h-48 sm:h-56 overflow-hidden">
-                    <img
-                      src="/photos/piscina.jpg"
-                      alt="Bienestar y cuidado"
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <span className="absolute top-4 left-4 bg-emerald-900/90 text-emerald-100 text-[11px] font-extrabold px-3 py-1 rounded-full">
-                      02 · Cuidado y Deporte
-                    </span>
-                  </div>
-                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-2">
-                        Piscina cubierta, cocina propia y cercanía diaria
-                      </h4>
-                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-                        Natación integrada en horario lectivo, menús cocinados cada día en el centro, servicio de Madrugadores y un <strong>Departamento de Orientación</strong> que acompaña a cada familia.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
-                      {['Piscina', 'Cocina Propia', 'Madrugadores', 'Orientación'].map((tag) => (
+                      {['EMAT', 'Rincones', 'Psicomotricidad', 'Proyectos'].map((tag) => (
                         <span key={tag} className="text-[11px] font-bold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg">
                           {tag}
                         </span>
@@ -2862,31 +2830,95 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="min-w-[82vw] sm:min-w-[360px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
-                  <div className="relative h-48 sm:h-56 overflow-hidden">
+                <div className="min-w-[82vw] sm:min-w-[340px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
+                  <div className="relative h-44 sm:h-48 overflow-hidden">
                     <img
                       src={driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv')}
-                      alt="Idiomas y Valores"
+                      alt="Ideario Franciscano y Pastoral"
                       loading="lazy"
                       decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <span className="absolute top-4 left-4 bg-amber-500 text-indigo-950 text-[11px] font-extrabold px-3 py-1 rounded-full">
-                      03 · Valores e Idiomas
+                    <span className="absolute top-3.5 left-3.5 bg-amber-500 text-indigo-950 text-[11px] font-extrabold px-3 py-1 rounded-full">
+                      02 · Ideario y Pastoral
                     </span>
                   </div>
-                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
+                  <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
                     <div>
-                      <h4 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-2">
-                        Inglés BEDA Cambridge y valores franciscanos
+                      <h4 className="text-base sm:text-lg font-extrabold text-slate-950 mb-2 leading-snug">
+                        Valores franciscanos, cercanía y cuidado personal
                       </h4>
                       <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-                        Auxiliares nativos, teatro y cine en inglés, proyectos europeos <strong>Erasmus+</strong> y una convivencia basada en la sencillez, la fraternidad y el respeto al entorno.
+                        Un proyecto de <strong>pastoral</strong> que acompaña el desarrollo de la identidad personal, los hermanamientos entre etapas, el enfoque a la trascendencia y el trato cercano en familia.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
-                      {['BEDA', 'Cambridge', 'Erasmus+', 'Franciscanos'].map((tag) => (
+                      {['Franciscanos', 'Pastoral', 'Hermanamientos', 'Orientación'].map((tag) => (
                         <span key={tag} className="text-[11px] font-bold bg-amber-50 text-amber-800 px-2.5 py-1 rounded-lg">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="min-w-[82vw] sm:min-w-[340px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
+                  <div className="relative h-44 sm:h-48 overflow-hidden">
+                    <img
+                      src={driveImg('1i9ntnOInqsvFdalZa_O0nYdS-ZletCAz')}
+                      alt="Idiomas desde Infantil"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-3.5 left-3.5 bg-indigo-950/90 text-amber-300 text-[11px] font-extrabold px-3 py-1 rounded-full">
+                      03 · Idiomas
+                    </span>
+                  </div>
+                  <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-base sm:text-lg font-extrabold text-slate-950 mb-2 leading-snug">
+                        Inglés desde los 3 años con especialistas y auxiliares
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                        Aprendizaje natural de la lengua extranjera desde Infantil con <strong>profesores especialistas y auxiliares de conversación</strong>, continuando su progreso en Primaria, ESO y Bachillerato.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
+                      {['Desde 3 años', 'Especialistas', 'Auxiliares nativos', 'BEDA'].map((tag) => (
+                        <span key={tag} className="text-[11px] font-bold bg-indigo-50 text-indigo-800 px-2.5 py-1 rounded-lg">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="min-w-[82vw] sm:min-w-[340px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
+                  <div className="relative h-44 sm:h-48 overflow-hidden">
+                    <img
+                      src="/photos/comedor.jpg"
+                      alt="Cocina propia, Madrugadores y piscina cubierta"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-3.5 left-3.5 bg-sky-900/90 text-sky-100 text-[11px] font-extrabold px-3 py-1 rounded-full">
+                      04 · Cuidado y Conciliación
+                    </span>
+                  </div>
+                  <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-base sm:text-lg font-extrabold text-slate-950 mb-2 leading-snug">
+                        Cocina propia, Madrugadores y piscina cubierta
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                        Menús cocinados cada mañana en el colegio, servicio de <strong>Madrugadores desde las 7:00</strong>, extraescolares y piscina cubierta propia integrada en Educación Física.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100">
+                      {['Cocina Propia', 'Madrugadores', 'Piscina', 'Extraescolares'].map((tag) => (
+                        <span key={tag} className="text-[11px] font-bold bg-sky-50 text-sky-800 px-2.5 py-1 rounded-lg">
                           {tag}
                         </span>
                       ))}
@@ -2905,7 +2937,7 @@ export default function App() {
                     </span>
                   </div>
                   <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                    {['Todas', 'Innovación', 'Deporte', 'Infantil y Cuidado', 'Identidad'].map((cat) => (
+                    {['Todas', 'Infantil y Cuidado', 'Identidad', 'Deporte', 'Innovación'].map((cat) => (
                       <button
                         key={cat}
                         type="button"
