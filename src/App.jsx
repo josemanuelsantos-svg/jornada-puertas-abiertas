@@ -2637,7 +2637,7 @@ export default function App() {
                   <h2 className="text-[1.9rem] sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] text-indigo-950 break-words">
                     El colegio donde{' '}
                     <span className="font-serif-display italic font-semibold text-amber-600">
-                      descubren quiénes quieren ser
+                      descubro quién quiero ser
                     </span>
                   </h2>
 
