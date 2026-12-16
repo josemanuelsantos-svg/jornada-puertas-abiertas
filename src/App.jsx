@@ -421,8 +421,16 @@ const FACILITIES_IMAGES = [
   {
     id: 1,
     cat: 'Identidad',
-    title: 'Iglesia y Pastoral',
-    subtitle: 'Corazón de nuestros valores franciscanos',
+    title: 'Capilla · Cristo de San Damián',
+    subtitle: 'Espacio de interioridad, pastoral y valores franciscanos',
+    img: '/photos/capilla.jpg',
+    icon: Sparkles,
+  },
+  {
+    id: 13,
+    cat: 'Identidad',
+    title: 'Iglesia del Colegio',
+    subtitle: 'Encuentros, celebraciones y vida en comunidad',
     img: '/photos/iglesia.jpg',
     icon: Sparkles,
   },
@@ -1594,7 +1602,7 @@ export default function App() {
       `Será un placer recibirles en nuestro centro.\n\n` +
       `Reciban un cordial saludo,\n` +
       `Equipo Directivo y Secretaría\n` +
-      `Colegio San Buenaventura · Franciscanos Menores\n` +
+      `Colegio San Buenaventura · Franciscanos Conventuales\n` +
       `C/ de El Greco, 16 · 28011 Madrid`
     );
     window.open(`mailto:${reg.email}?subject=${subject}&body=${body}`, '_self');
@@ -2514,7 +2522,7 @@ export default function App() {
                 Colegio San Buenaventura
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] sm:tracking-[0.2em] mt-1 text-amber-700 truncate">
-                Franciscanos Menores · Madrid
+                Franciscanos Conventuales · Madrid
               </p>
             </div>
           </div>
@@ -2833,8 +2841,8 @@ export default function App() {
                 <div className="min-w-[82vw] sm:min-w-[340px] lg:min-w-0 snap-center shrink-0 bg-white rounded-[2rem] overflow-hidden border border-slate-200/70 shadow-lg shadow-slate-900/5 flex flex-col group">
                   <div className="relative h-44 sm:h-48 overflow-hidden">
                     <img
-                      src={driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv')}
-                      alt="Ideario Franciscano y Pastoral"
+                      src="/photos/capilla.jpg"
+                      alt="Capilla Cristo de San Damián · Ideario Franciscano y Pastoral"
                       loading="lazy"
                       decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -3295,17 +3303,26 @@ export default function App() {
             <div className="max-w-7xl mx-auto px-5 sm:px-6 relative z-10">
               <div className="grid lg:grid-cols-12 gap-10 items-start">
                 <div className="lg:col-span-5 space-y-6">
-                  <div>
-                    <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-400">
-                      Acceso para Familias
-                    </span>
-                    <h3 className="text-3xl sm:text-4xl font-extrabold mt-2 tracking-tight">
-                      Reserva tu visita en 1 minuto
-                    </h3>
-                    <p className="text-indigo-200 text-sm sm:text-base mt-3 leading-relaxed">
-                      Al completar el formulario recibirás tu <strong>pase digital con código QR</strong> al instante, listo para guardar en tu calendario o compartir por WhatsApp.
-                    </p>
+                  <div className="flex items-start gap-4">
+                    <div className="flex-1 min-w-0">
+                      <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber-400">
+                        Acceso para Familias
+                      </span>
+                      <h3 className="text-3xl sm:text-4xl font-extrabold mt-2 tracking-tight">
+                        Reserva tu visita en 1 minuto
+                      </h3>
+                    </div>
+                    <img
+                      src="/photos/san-buenaventura.png"
+                      alt="San Buenaventura"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-20 sm:w-24 h-auto shrink-0 drop-shadow-lg select-none"
+                    />
                   </div>
+                  <p className="text-indigo-200 text-sm sm:text-base leading-relaxed">
+                    Al completar el formulario recibirás tu <strong>pase digital con código QR</strong> al instante, listo para guardar en tu calendario o compartir por WhatsApp.
+                  </p>
 
                   {/* Tarjeta de Fechas Publicadas */}
                   <div className="bg-indigo-900/75 rounded-3xl p-6 border border-white/15 space-y-5">
@@ -4808,12 +4825,19 @@ export default function App() {
               <div className="bg-white p-2 rounded-xl">
                 <img src={LOGO_URL} alt="Logo" className="h-8 w-auto" />
               </div>
+              <img
+                src="/photos/franciscanos-conventuales.png"
+                alt="Escudo Franciscanos Conventuales"
+                loading="lazy"
+                decoding="async"
+                className="h-11 w-11 rounded-full shrink-0"
+              />
               <div>
                 <h4 className="text-white font-bold text-lg leading-none">
                   Colegio San Buenaventura
                 </h4>
                 <span className="text-xs text-amber-400 font-semibold">
-                  Franciscanos Menores · Madrid
+                  Franciscanos Conventuales · Madrid
                 </span>
               </div>
             </div>
