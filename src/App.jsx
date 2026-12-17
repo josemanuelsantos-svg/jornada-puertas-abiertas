@@ -3385,7 +3385,7 @@ export default function App() {
                     },
                     {
                       label: '03 · Idiomas',
-                      img: '/photos/idiomas.jpg',
+                      img: '/photos/aulas-infantil.jpg',
                       title: 'Inglés desde los 3 años',
                       desc: 'Aprendizaje natural de la lengua extranjera desde Infantil con profesores especialistas y auxiliares de conversación, que continúa hasta Bachillerato.',
                     },
