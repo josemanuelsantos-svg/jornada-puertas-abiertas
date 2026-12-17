@@ -2614,49 +2614,199 @@ export default function App() {
         )}
       </header>
 
-      {/* ==================== LANDING CORTA, DIRECTA Y CORPORATIVA ==================== */}
+      {/* ==================== LANDING LUMINOSA, VISUAL Y DIRECTA ==================== */}
       {view === 'landing' && (
         <>
-          {/* PORTADA + RESERVA DIRECTA ARRIBA DEL TODO */}
-          <section
-            id="inscripcion"
-            className="bg-gradient-to-br from-[#0066B3] via-[#00518F] to-[#072D52] text-white"
-          >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-14 lg:py-16">
-              <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-                {/* Columna Izquierda: Mensaje Infantil + Fechas 2027 */}
-                <div className="lg:col-span-5 space-y-5 min-w-0">
-                  <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 border border-white/25 text-[11px] sm:text-xs font-semibold text-white max-w-full">
-                    <Sparkles size={13} className="shrink-0 text-[#F7B500]" />
-                    <span className="truncate">{siteSettings.bannerText}</span>
+          {/* PORTADA VISUAL LLAMATIVA (IDENTIDAD OFICIAL LONA 2027) */}
+          <section className="relative bg-gradient-to-b from-[#EDF5FE] via-[#F7FBFF] to-white border-b border-[#E2ECF5] overflow-hidden">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-12 lg:py-16">
+              <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                {/* Columna Izquierda: Titular, Infantil 3-4 años, CTAs y Fechas rápidas */}
+                <div className="lg:col-span-6 space-y-5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#CFE2F4] text-xs font-bold text-[#005A9C] shadow-xs">
+                      <Sparkles size={13} className="text-[#F7B500]" />
+                      Puertas Abiertas 2027
+                    </span>
                     {siteSettings.bannerHighlight && (
-                      <span className="bg-[#F7B500] text-[#072D52] px-2.5 py-0.5 rounded-full font-extrabold text-[10px]">
+                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F7B500] text-[#072D52] text-xs font-extrabold">
                         {siteSettings.bannerHighlight}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="flex-1 min-w-0">
-                      <h2 className="text-[1.95rem] sm:text-4xl lg:text-[2.75rem] font-extrabold tracking-tight leading-[1.08]">
-                        El colegio donde{' '}
-                        <span className="font-serif-display italic font-semibold text-[#F7B500]">
-                          descubro quién quiero ser
-                        </span>
-                      </h2>
-                    </div>
-                    <img
-                      src="/photos/san-buenaventura.png"
-                      alt="San Buenaventura"
-                      decoding="async"
-                      className="w-20 sm:w-24 h-auto shrink-0 drop-shadow-md select-none"
-                    />
+                  <h2 className="text-[2.1rem] sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight leading-[1.06] text-[#072D52]">
+                    El colegio donde{' '}
+                    <span className="font-serif-display italic font-semibold text-[#005A9C]">
+                      descubro quién quiero ser
+                    </span>
+                  </h2>
+
+                  <p className="text-slate-600 text-sm sm:text-lg leading-relaxed max-w-xl">
+                    Si buscáis colegio para vuestro hijo o hija de{' '}
+                    <strong className="text-[#072D52]">3 o 4 años</strong>, venid a conocer un centro cercano y familiar en Latina: movimiento y matemáticas manipulativas, cocina propia, inglés desde el primer día y continuidad hasta Bachillerato.
+                  </p>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => goToBookingWithGrade('Infantil 3 años')}
+                      className="w-full sm:w-auto bg-[#005A9C] hover:bg-[#072D52] text-white px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg shadow-[#005A9C]/20 transition-colors flex items-center justify-center gap-2"
+                    >
+                      Reservar mi visita <ChevronRight size={18} className="text-[#F7B500]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('experiencia')}
+                      className="w-full sm:w-auto bg-white hover:bg-[#F4F8FC] border border-[#CFE2F4] text-[#072D52] px-6 py-3.5 sm:py-4 rounded-2xl font-bold text-sm sm:text-base transition-colors flex items-center justify-center gap-2"
+                    >
+                      Ver fotos del colegio
+                    </button>
                   </div>
 
-                  <p className="text-sky-100 text-sm sm:text-base leading-relaxed">
-                    Si buscáis colegio para vuestro hijo o hija de{' '}
-                    <strong className="text-white">3 o 4 años</strong>, venid a conocernos en Latina: aulas de Infantil luminosas, aprendizaje por movimiento y matemáticas manipulativas, cocina propia, inglés desde el primer día y continuidad hasta Bachillerato.
-                  </p>
+                  {/* Acceso rápido a las 6 fechas (1 toque y preselecciona en el formulario) */}
+                  {slotsEI_EP.length > 0 && (
+                    <div className="pt-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#005A9C] mb-2">
+                        Próximas visitas Infantil y Primaria · Pulsa una fecha para reservar:
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {slotsEI_EP.map((slot) => {
+                          const isClosed = slotStatus[slot.id] === false;
+                          const shortLabel = slot.label
+                            .replace(/^(\S+)\s+/, '')
+                            .replace(' de Febrero', ' Feb')
+                            .replace(' de Marzo', ' Mar');
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              disabled={isClosed}
+                              onClick={() => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  interestedGrade: prev.interestedGrade || 'Infantil 3 años',
+                                  selectedDate: slot.label,
+                                  selectedTime: slot.times[0] || '',
+                                  selectedSlotRawDate: slot.date || '',
+                                }));
+                                scrollToSection('inscripcion');
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                                isClosed
+                                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                  : 'bg-white text-[#072D52] border-[#CFE2F4] hover:border-[#005A9C] hover:bg-[#F0F7FF]'
+                              }`}
+                            >
+                              {shortLabel}{' '}
+                              <span className="text-[#005A9C] font-extrabold">
+                                · {isClosed ? 'Cerrada' : slot.times[0]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Columna Derecha: Collage Equilibrado de Fotos Reales + San Buenaventura */}
+                <div className="lg:col-span-6 min-w-0">
+                  <div className="relative space-y-3">
+                    {/* Foto protagonista superior 16:9 */}
+                    <div className="relative aspect-[16/9] rounded-3xl overflow-hidden border border-[#DCE8F5] shadow-xl shadow-[#072D52]/10 bg-white">
+                      <img
+                        src="/photos/psicomotricidad.jpg"
+                        alt="Sala de psicomotricidad · Educación Infantil Colegio San Buenaventura"
+                        decoding="async"
+                        className="w-full h-full object-cover object-center"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#072D52]/75 via-transparent to-transparent" />
+                      <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
+                        <div>
+                          <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-[#F7B500] text-[#072D52] px-2.5 py-0.5 rounded-full mb-1">
+                            Infantil 3–5 años
+                          </span>
+                          <p className="text-white font-extrabold text-sm sm:text-base leading-tight">
+                            Aprender a través del movimiento y la manipulación
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2 fotos inferiores equilibradas 4:3 */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-[#DCE8F5] shadow-md shadow-[#072D52]/5 bg-white">
+                        <img
+                          src="/photos/piscina.jpg"
+                          alt="Piscina cubierta propia"
+                          decoding="async"
+                          className="w-full h-full object-cover object-center"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#072D52]/80 via-transparent to-transparent" />
+                        <span className="absolute bottom-2.5 left-3 right-3 text-white font-bold text-xs sm:text-sm leading-tight">
+                          Piscina cubierta propia
+                        </span>
+                      </div>
+                      <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-[#DCE8F5] shadow-md shadow-[#072D52]/5 bg-white">
+                        <img
+                          src={driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv')}
+                          alt="Todos los cursos hermanados en convivencia"
+                          decoding="async"
+                          className="w-full h-full object-cover object-center"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#072D52]/80 via-transparent to-transparent" />
+                        <span className="absolute bottom-2.5 left-3 right-3 text-white font-bold text-xs sm:text-sm leading-tight">
+                          Todos los cursos hermanados
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Sello cercano de San Buenaventura */}
+                    <div className="flex items-center justify-between gap-3 bg-white rounded-2xl px-4 py-2.5 border border-[#DCE8F5] shadow-sm">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src="/photos/san-buenaventura.png"
+                          alt="San Buenaventura"
+                          decoding="async"
+                          className="h-11 w-auto shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-[#072D52]">
+                            Desde 1966 en Latina · De 3 a 18 años
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            Trato familiar, cocina propia y orientación en todas las etapas
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* BLOQUE DE RESERVA DIRECTA */}
+          <section
+            id="inscripcion"
+            className="bg-gradient-to-br from-[#005A9C] to-[#072D52] text-white"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+              <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+                {/* Columna Izquierda: Fechas 2027 */}
+                <div className="lg:col-span-5 space-y-5 min-w-0">
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#F7B500]">
+                      Inscripción abierta
+                    </span>
+                    <h3 className="text-2xl sm:text-3xl font-extrabold mt-1.5 tracking-tight">
+                      Elige tu día y ven a conocernos
+                    </h3>
+                    <p className="text-sky-100 text-sm mt-2 leading-relaxed">
+                      Grupos reducidos (15–20 familias por sesión) para recorrer el colegio con tranquilidad y resolver todas vuestras dudas.
+                    </p>
+                  </div>
 
                   <CountdownTimer
                     targetDate={siteSettings.countdownDate}
@@ -2666,9 +2816,9 @@ export default function App() {
                   {/* Fechas Oficiales 2027 de un vistazo */}
                   <div className="bg-white/10 rounded-2xl p-4 sm:p-5 border border-white/20 space-y-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#F7B500] flex items-center gap-1.5">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#F7B500] flex items-center gap-1.5">
                         <Calendar size={14} /> Fechas Puertas Abiertas · Infantil y Primaria
-                      </h3>
+                      </h4>
                     </div>
 
                     {slotsEI_EP.length > 0 ? (
@@ -2707,22 +2857,6 @@ export default function App() {
                           coordinacion.bachillerato@sanbuenaventura.org
                         </a>.
                       </p>
-                    </div>
-                  </div>
-
-                  {/* 3 Datos clave sobrios */}
-                  <div className="grid grid-cols-3 gap-3 pt-1">
-                    <div>
-                      <div className="text-base sm:text-xl font-extrabold text-[#F7B500]">Desde 1966</div>
-                      <div className="text-[11px] text-sky-100/90">En Latina, Madrid</div>
-                    </div>
-                    <div>
-                      <div className="text-base sm:text-xl font-extrabold text-white">3 a 18 años</div>
-                      <div className="text-[11px] text-sky-100/90">Infantil a Bachillerato</div>
-                    </div>
-                    <div>
-                      <div className="text-base sm:text-xl font-extrabold text-white">Hermanados</div>
-                      <div className="text-[11px] text-sky-100/90">Todos los cursos</div>
                     </div>
                   </div>
                 </div>
@@ -3245,34 +3379,34 @@ export default function App() {
                     },
                     {
                       label: '02 · Ideario y Pastoral',
-                      img: '/photos/capilla.jpg',
+                      img: driveImg('1fxG5TVYOY-UDoY_zzpbZ1TQzYK8QfQVv'),
                       title: 'Valores franciscanos y cursos hermanados',
                       desc: 'En nuestro proyecto de pastoral todos los cursos del colegio están hermanados: mayores y pequeños comparten actividades, cuidado mutuo, identidad personal y trato en familia.',
                     },
                     {
                       label: '03 · Idiomas',
-                      img: driveImg('1i9ntnOInqsvFdalZa_O0nYdS-ZletCAz'),
+                      img: '/photos/idiomas.jpg',
                       title: 'Inglés desde los 3 años',
                       desc: 'Aprendizaje natural de la lengua extranjera desde Infantil con profesores especialistas y auxiliares de conversación, que continúa hasta Bachillerato.',
                     },
                     {
                       label: '04 · Cuidado y Conciliación',
-                      img: '/photos/comedor.jpg',
+                      img: '/photos/piscina.jpg',
                       title: 'Cocina propia, Madrugadores y piscina',
                       desc: 'Menús elaborados cada mañana en el colegio, Madrugadores desde las 7:00, extraescolares y piscina cubierta propia integrada en Educación Física.',
                     },
                   ].map((card) => (
                     <article
                       key={card.label}
-                      className="bg-white rounded-2xl overflow-hidden border border-[#E2ECF5] flex flex-col hover:border-[#005A9C]/50 transition-colors"
+                      className="bg-white rounded-2xl overflow-hidden border border-[#E2ECF5] flex flex-col hover:border-[#005A9C]/50 transition-colors shadow-xs"
                     >
-                      <div className="relative h-44 overflow-hidden">
+                      <div className="relative aspect-[16/10] overflow-hidden bg-[#F4F8FC]">
                         <img
                           src={card.img}
                           alt={card.title}
                           loading="lazy"
                           decoding="async"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover object-center"
                         />
                         <span className="absolute top-3 left-3 bg-[#072D52]/90 text-[#F7B500] text-[11px] font-bold px-2.5 py-1 rounded-full">
                           {card.label}
@@ -3424,14 +3558,14 @@ export default function App() {
                       key={item.id}
                       type="button"
                       onClick={() => setLightboxIndex(realIdx)}
-                      className="group relative h-36 sm:h-48 rounded-2xl overflow-hidden border border-[#DCE8F5] bg-white text-left"
+                      className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-[#DCE8F5] bg-white text-left"
                     >
                       <img
                         src={item.img}
                         alt={item.title}
                         loading="lazy"
                         decoding="async"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#072D52]/85 via-[#072D52]/15 to-transparent" />
                       <div className="absolute bottom-3 left-3.5 right-3.5">
